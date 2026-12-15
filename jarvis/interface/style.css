@@ -802,3 +802,8 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
 .menu-item, .groupe-tete, .menu-item[aria-current="page"], .groupe.ouvert .groupe-tete { font-weight: 500; font-family: "Unbounded Jarvis", var(--ronde); }
 .groupe-tete { transform-style: preserve-3d; will-change: transform; transform-origin: 0 50%; text-shadow: 0 1px 0 #fff, 0 6px 16px rgba(255, 255, 255, 0.9), 0 8px 18px rgba(40, 70, 120, 0.12); }
 .groupe-tete:hover { color: #0c1a2e; }
+
+/* v6.17 — aucun onglet n'est surligné ni en gras : l'onglet actif se reconnaît à son nœud dans le réseau */
+.menu-item[aria-current="page"]:not(:hover), .groupe.ouvert .groupe-tete:not(:hover) {
+  color: rgba(28, 44, 70, 0.62); font-weight: 500;
+  text-shadow: 0 1px 0 #fff, 0 6px 16px rgba(255, 255, 255, 0.9), 0 8px 18px rgba(40, 70, 120, 0.12); }

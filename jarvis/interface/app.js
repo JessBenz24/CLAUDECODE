@@ -153,6 +153,27 @@ function titreSelection() {
   return (VUES.find(([id]) => id === vue) || [])[1] || '';
 }
 
+
+// La page « sort » du cerveau : une lueur à la couleur de la page part du centre du cerveau,
+// des impulsions filent vers la région, puis la fenêtre grandit depuis le cerveau jusqu'à sa place.
+function ouvrirDepuisCerveau(volet, teinte, region) {
+  const cer = $('#cerveau').getBoundingClientRect();
+  const cx = cer.left + cer.width / 2, cy = cer.top + cer.height / 2;
+  const r = volet.getBoundingClientRect();
+  const dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
+  const orbe = document.createElement('div');
+  orbe.className = 'eclosion';
+  orbe.style.cssText = `left:${cx}px;top:${cy}px;--c:${teinte}`;
+  document.body.appendChild(orbe);
+  gsap.fromTo(orbe, { scale: 0.15, opacity: 0.95 }, { scale: 7, opacity: 0, duration: 0.8, ease: 'power2.out', onComplete: () => orbe.remove() });
+  [0, 90, 190].forEach((ms) => setTimeout(() => cerveau3d?.impulsion(region || 'priorites', 2), ms));
+  gsap.killTweensOf(volet);
+  gsap.fromTo(volet,
+    { xPercent: -50, yPercent: -50, x: dx, y: dy, scale: 0.16, opacity: 0, transformOrigin: '50% 50%' },
+    { xPercent: -50, yPercent: -50, x: 0, y: 0, scale: 1, duration: 0.72, ease: 'expo.out', clearProps: 'transform,opacity' });
+  gsap.fromTo(volet, { opacity: 0 }, { opacity: 1, duration: 0.28, ease: 'power1.out', overwrite: false, clearProps: 'opacity' });
+}
+
 function rendre() {
   if (!D) return;
   const config = D.mode === 'non_connecte';
@@ -193,7 +214,7 @@ function rendre() {
     if (!config && vue === 'statistiques') animerHistogramme();
   }
   if (ouvert && (!etaitOuvert || id !== dernierVueId) && mouvementActif()) {
-    gsap.fromTo(volet, { opacity: 0, y: 14, scale: 0.985 }, { opacity: 1, y: 0, scale: 1, duration: 0.34, ease: 'power3.out', clearProps: 'transform,opacity' });
+    ouvrirDepuisCerveau(volet, teinte, config ? null : regionActive());
     $('#principal').scrollTop = 0;
   }
   dernierVueId = id;

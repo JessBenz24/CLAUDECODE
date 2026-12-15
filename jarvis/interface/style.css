@@ -859,3 +859,7 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
   .fond-fenetre .fenetre { width: min(1200px, calc(100vw - 340px)); height: min(80vh, 740px); max-height: none; left: calc(310px + (100vw - 340px) / 2); }
 }
 @media (max-width: 900px) { body .fond-fenetre .fenetre { top: calc(50% + 46px); height: calc(100vh - 150px); max-height: none; } }
+
+/* v6.22 — lueur qui part du cerveau à l'ouverture d'une page */
+.eclosion { position: fixed; z-index: 49; width: 160px; height: 160px; margin: -80px 0 0 -80px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--c) 85%, #fff) 0%, color-mix(in srgb, var(--c) 45%, transparent) 38%, transparent 70%); mix-blend-mode: normal; }

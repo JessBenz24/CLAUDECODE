@@ -17,8 +17,10 @@ const VUES = [
   ['tableau', 'Tableau'], ['en_cours', 'En cours'], ['a_verifier', 'À vérifier'], ['calendrier', 'Calendrier'],
   ['statistiques', 'Statistiques'], ['newsletters', 'Newsletters'], ['termine', 'Terminé'], ['evolution', 'Évolution'],
 ];
-const COULEURS = { apercu: '#f5a300', priorites: '#f5a300', paiements: '#2f7fd8', rdv: '#12b886', infos: '#7c5cf0', colis: '#12a4d0', verifier: '#e83e9b',
-  a_verifier: '#e83e9b', en_cours: '#f08a1c', calendrier: '#12b886', statistiques: '#2f7fd8', newsletters: '#7c5cf0', termine: '#7a8699', evolution: '#e83e9b' };
+// Une couleur différente par onglet (les zones du cerveau gardent les leurs : priorités, paiements, rendez-vous, infos, colis, à vérifier)
+const COULEURS = { apercu: '#5b6cff', priorites: '#f5a300', paiements: '#2f7fd8', rdv: '#12b886', infos: '#7c5cf0', colis: '#12a4d0', verifier: '#e83e9b',
+  evolution: '#e83e9b', suivi: '#0d9488', statistiques: '#ff6b4a', en_cours: '#84cc16', a_verifier: '#c026d3',
+  plus: '#b45309', newsletters: '#7c5cf0', termine: '#64748b', calendrier: '#12b886' };
 // Région du cerveau survolée par la caméra quand on ouvre une page
 const REGION_VUE = { en_cours: 'priorites', a_verifier: 'verifier', calendrier: 'rdv', statistiques: 'paiements', newsletters: 'infos', evolution: 'verifier' };
 const NIVEAU_LIBELLE = ['Normal', 'Surveiller', 'Important', 'Critique'];
@@ -243,7 +245,7 @@ function rendreNavigation() {
   const groupe = (cle, titre, ids) => {
     const ouvert = groupesOuverts[cle] || ids.includes(actif);
     return `<div class="groupe${ouvert ? ' ouvert' : ''}" data-groupe="${cle}">
-      <button class="groupe-tete" data-groupe-toggle="${cle}" aria-expanded="${ouvert}"><i class="tic" aria-hidden="true"></i><span>${titre}</span>
+      <button class="groupe-tete" data-groupe-toggle="${cle}" style="--c:${COULEURS[cle]}" aria-expanded="${ouvert}"><i class="tic" aria-hidden="true"></i><span>${titre}</span>
         <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="groupe-corps"><div>${ids.map((i) => (i === 'colis' ? zoneLigne(i) : pageLigne(i))).join('')}</div></div></div>`;
   };
@@ -1325,7 +1327,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const noeuds = lignes.map((el, i) => {
       const b = el.getBoundingClientRect();
       const actif = el.getAttribute('aria-current') === 'page' || (el.classList.contains('groupe-tete') && el.getAttribute('aria-expanded') === 'true');
-      const c = el.classList.contains('groupe-tete') ? '#2f7fd8' : (el.style.getPropertyValue('--c') || '#2f7fd8').trim();
+      const c = (el.style.getPropertyValue('--c') || '#2f7fd8').trim();
       return { x: 17 + Math.sin(t * 0.8 + i * 1.9) * 5.5, y: (b.top - r.top + b.height / 2) / k + Math.cos(t * 0.65 + i * 2.3) * 2.4, c, actif, vol: el === survol };
     });
     ctx.lineCap = 'round';

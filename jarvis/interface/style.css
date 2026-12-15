@@ -692,3 +692,15 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
 .rdv-cal .cal-case { min-height: 46px; padding: 6px; }
 .rdv-jour .ligne, .rdv-jour .liste-hud > * { min-width: 0; }
 @media (max-width: 900px) { .volet.large.volet-rdv { width: calc(100vw - 20px); left: 50%; } }
+
+/* v6.7 — Rendez-vous : menu compact + fenêtre large, toujours côte à côte (écran > 900px) */
+@media (min-width: 901px) {
+  body:has(.volet-rdv.ouvert) .menu, body:has(.volet-rdv) .menu { left: 14px; }
+  body:has(.volet-rdv) .menu-item { font-size: 13.5px; min-height: 34px; padding-left: 26px; }
+  body:has(.volet-rdv) .menu-item .val { margin-left: 8px; font-size: 10px; }
+  body:has(.volet-rdv) .menu-pied { display: none; }
+  .volet.large.volet-rdv { width: min(1240px, calc(100vw - 270px)); left: calc(250px + (100vw - 270px) / 2); }
+  .rdv-deux { grid-template-columns: minmax(300px, 1.05fr) minmax(280px, 1fr) !important; }
+  .rdv-cal .cal-case { min-height: 42px; padding: 4px 6px; border-radius: 12px; font-size: 13px; }
+  .rdv-cal .cal-grille { gap: 4px; }
+}

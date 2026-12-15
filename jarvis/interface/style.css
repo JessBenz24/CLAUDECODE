@@ -834,3 +834,11 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
   .menu-pied { transition: opacity 240ms ease; }
   body.volet-ouvert .menu-pied { display: block; opacity: 0; pointer-events: none; height: 0; overflow: hidden; margin: 0; }
 }
+
+/* v6.20 — aucune page ouverte : menu plus grand et centré verticalement ; page ouverte : menu compact en haut à gauche */
+@media (min-width: 901px) {
+  .menu { left: 44px; top: 50%; transform: translateY(-61%) scale(1.22); transform-origin: 0 0;
+    transition: left 420ms var(--ease-out), top 420ms var(--ease-out), transform 420ms var(--ease-out); }
+  body.volet-ouvert .menu { left: 14px; top: 110px; transform: none; }
+  .menu-item, .groupe-tete { overflow: visible; }
+}

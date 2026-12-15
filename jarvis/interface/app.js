@@ -1204,7 +1204,8 @@ listeMenu.addEventListener('pointermove', (ev) => {
     const r = it.getBoundingClientRect();
     const d = (ev.clientY - (r.top + r.height / 2)) / 60;
     const w = Math.exp(-d * d);
-    gsap.to(it, { scale: 1 + 0.26 * w, x: 16 * w, rotationY: -16 * w, transformPerspective: 600, transformOrigin: '0 50%', duration: 0.2, ease: 'power2.out', overwrite: 'auto' });
+    const fort = !document.body.classList.contains('volet-ouvert');   // fenêtre ouverte : mouvement plus discret, pour ne jamais la chevaucher
+    gsap.to(it, { scale: 1 + (fort ? 0.2 : 0.12) * w, x: (fort ? 14 : 5) * w, rotationY: -(fort ? 14 : 8) * w, transformPerspective: 600, transformOrigin: '0 50%', duration: 0.2, ease: 'power2.out', overwrite: 'auto' });
   });
 });
 listeMenu.addEventListener('click', (ev) => {
@@ -1290,7 +1291,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (document.hidden) return requestAnimationFrame(dessiner);
     const r = liste.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const h = Math.round(r.height);
+    const k = liste.offsetWidth ? r.width / liste.offsetWidth : 1;   // le menu peut être agrandi (transform) : on travaille dans son repère
+    const h = Math.round(liste.offsetHeight);
     if (canvas.width !== L * dpr || canvas.height !== h * dpr) { canvas.width = L * dpr; canvas.height = h * dpr; canvas.style.height = h + 'px'; }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, L, h);
@@ -1303,7 +1305,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const b = el.getBoundingClientRect();
       const actif = el.getAttribute('aria-current') === 'page' || (el.classList.contains('groupe-tete') && el.getAttribute('aria-expanded') === 'true');
       const c = el.classList.contains('groupe-tete') ? '#2f7fd8' : (el.style.getPropertyValue('--c') || '#2f7fd8').trim();
-      return { x: 17 + Math.sin(t * 0.8 + i * 1.9) * 5.5, y: b.top - r.top + b.height / 2 + Math.cos(t * 0.65 + i * 2.3) * 2.4, c, actif, vol: el === survol };
+      return { x: 17 + Math.sin(t * 0.8 + i * 1.9) * 5.5, y: (b.top - r.top + b.height / 2) / k + Math.cos(t * 0.65 + i * 2.3) * 2.4, c, actif, vol: el === survol };
     });
     ctx.lineCap = 'round';
     const lien = (a, b, k, al) => {

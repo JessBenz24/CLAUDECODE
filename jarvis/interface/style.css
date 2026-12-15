@@ -779,3 +779,21 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
 .colonne-livraison .titre-section small { font-weight: 600; color: color-mix(in srgb, var(--teinte) 70%, #fff); margin-left: 6px; }
 @media (min-width: 901px) { .traiter-deux.deux-egal { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; } }
 .deux-egal .colis-barre { width: 70px !important; }
+
+/* v6.15 — tous les onglets (y compris les menus déroulants) à la même taille, plus grande */
+.menu-item, .groupe-tete {
+  min-height: 46px; padding-left: 54px; font: 500 17px/1 "Unbounded Jarvis", var(--ronde); letter-spacing: -0.01em; }
+.menu-item[aria-current="page"], .groupe.ouvert .groupe-tete { font-weight: 700; }
+.groupe-tete { color: rgba(28, 44, 70, 0.62); }
+.groupe-tete:hover, .groupe.ouvert .groupe-tete { color: #0c1a2e; }
+.groupe-tete svg { width: 13px; height: 13px; }
+.menu-item .val { font-size: 12.5px; }
+.menu-liste { width: 360px; }
+@media (min-width: 901px) {
+  body:has(.volet-rdv) .menu-item, body:has(.volet-rdv) .groupe-tete { min-height: 42px; font-size: 16px; padding-left: 50px; }
+  body:has(.volet-rdv) .menu-item .val { font-size: 12px; margin-left: 10px; }
+  body:has(.volet-rdv) .menu-liste { width: 300px; padding-right: 10px; }
+  .volet.large.volet-rdv { width: min(1200px, calc(100vw - 340px)); left: calc(310px + (100vw - 340px) / 2); }
+}
+@media (max-width: 900px) { .menu-item, .groupe-tete { min-height: 42px; font-size: 15.5px; padding-left: 48px; } .menu-liste { width: 300px; } }
+@media (max-width: 900px) { body.volet-ouvert .menu-item { min-height: 40px; font-size: 14px; padding: 0 16px; } body.volet-ouvert .menu-liste { width: 100%; } }

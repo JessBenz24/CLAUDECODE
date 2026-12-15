@@ -807,3 +807,20 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
 .menu-item[aria-current="page"]:not(:hover), .groupe.ouvert .groupe-tete:not(:hover) {
   color: rgba(28, 44, 70, 0.62); font-weight: 500;
   text-shadow: 0 1px 0 #fff, 0 6px 16px rgba(255, 255, 255, 0.9), 0 8px 18px rgba(40, 70, 120, 0.12); }
+
+/* v6.18 — toutes les fenêtres ont exactement la même taille et la même position */
+@media (min-width: 901px) {
+  .volet, .volet.large, .volet.large.volet-rdv {
+    width: min(1200px, calc(100vw - 340px)); height: min(80vh, 740px); max-height: none;
+    left: calc(310px + (100vw - 340px) / 2); top: 50%; }
+  body.volet-ouvert .menu-item, body.volet-ouvert .groupe-tete { min-height: 42px; font-size: 16px; padding-left: 50px; }
+  body.volet-ouvert .menu-item .val { font-size: 12px; margin-left: 10px; }
+  body.volet-ouvert .menu-liste { width: 300px; padding-right: 10px; }
+  body.volet-ouvert .menu-pied { display: none; }
+  .traiter-deux, .rdv-deux, .dash { min-height: 0; }
+}
+@media (max-width: 900px) {
+  .volet, .volet.large, .volet.large.volet-rdv { width: calc(100vw - 20px); left: 50%; }
+  body.volet-ouvert .volet { height: calc(100vh - 150px); max-height: none; }
+}
+@media (max-width: 900px) { body.volet-ouvert .volet.volet.volet { height: calc(100vh - 150px); max-height: none; top: calc(50% + 46px); } }

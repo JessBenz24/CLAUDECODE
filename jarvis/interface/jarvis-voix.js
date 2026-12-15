@@ -26,6 +26,11 @@
   orbe.title = 'Parler à Jarvis (touche J)';
   orbe.setAttribute('aria-label', 'Parler à Jarvis');
   document.body.appendChild(orbe);
+  // Mini-cerveau 3D (avec un micro modélisé) à la place du dessin : repli sur le dessin si WebGL est absent
+  try {
+    const mini = window.Cerveau3D && window.Cerveau3D.creerMini && window.Cerveau3D.creerMini(orbe.querySelector('.coeur'));
+    if (mini) { window.Cerveau3D.mini = mini; orbe.classList.add('est-3d'); }
+  } catch (err) { console.warn('Mini-cerveau indisponible', err); }
 
   const panneau = document.createElement('section');
   panneau.className = 'panneau-jarvis';
@@ -97,6 +102,7 @@
     orbe.classList.remove('ecoute', 'parle', 'reflexion');
     if (classe) orbe.classList.add(classe);
     animerOrbe(classe || 'repos');
+    if (window.Cerveau3D && window.Cerveau3D.mini) window.Cerveau3D.mini.etat(classe || 'repos');
     const cerveau = window.Cerveau3D && window.Cerveau3D.courant;       // le cerveau 3D suit l'état de la voix
     if (cerveau) cerveau.etat(classe || 'repos');
     if (classe === 'ecoute') ecouterNiveau(); else arreterNiveau();

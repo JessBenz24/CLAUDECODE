@@ -618,3 +618,10 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
 .saisie-jarvis input { background: rgba(255, 255, 255, 0.85); border: 1px solid rgba(40, 70, 120, 0.15); color: var(--texte); }
 @media (max-width: 900px) { .centre { left: auto; right: 86px; bottom: 22px; } .jarvis-bouton { right: 12px; bottom: 14px; } }
 .jarvis-bouton { width: 72px; height: 72px; } .centre { right: 98px; bottom: 28px; }
+
+.jarvis-bouton { width: 84px; height: 84px; right: 12px; bottom: 10px; }
+.jarvis-bouton .coeur { position: relative; }
+.jarvis-bouton .mini-cerveau { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.jarvis-bouton.est-3d svg { display: none; }
+.centre { right: 104px; bottom: 26px; }
+@media (max-width: 900px) { .jarvis-bouton { right: 6px; bottom: 8px; } .centre { right: 92px; bottom: 22px; } }

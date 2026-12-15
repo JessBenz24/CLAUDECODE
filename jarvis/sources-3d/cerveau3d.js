@@ -5,7 +5,7 @@
 import {
   WebGLRenderer, Scene, PerspectiveCamera, BufferGeometry, Float32BufferAttribute, Points, ShaderMaterial,
   NormalBlending, LineSegments, InstancedMesh, SphereGeometry, MeshBasicMaterial, Object3D, Color, Vector3,
-  DynamicDrawUsage,
+  DynamicDrawUsage, Group, Mesh, CapsuleGeometry, CylinderGeometry, TorusGeometry, MeshStandardMaterial, AmbientLight, DirectionalLight, PointLight,
 } from 'three';
 
 // ----- Les régions : place et couleur FIXES ---------------------------------------------------
@@ -579,4 +579,105 @@ export function creer(conteneur, options = {}) {
     synapsesNombre: synapses.nombre, regionSous, instantane: () => { temps = temps || 3; miseAJour(0.016); renderer.render(scene, camera); } };
 }
 
-if (typeof window !== 'undefined') window.Cerveau3D = { creer, REGIONS, ORDRE, disponible: webglDisponible, courant: null };
+
+// ----- Mini-cerveau de la commande vocale : un petit cerveau qui tourne, avec un micro modélisé en 3D à l'intérieur -----
+export function creerMini(conteneur) {
+  if (!webglDisponible()) return null;
+  let renderer;
+  try { renderer = new WebGLRenderer({ antialias: true, alpha: true }); } catch { return null; }
+  const canvas = renderer.domElement;
+  canvas.className = 'mini-cerveau';
+  canvas.setAttribute('aria-hidden', 'true');
+  conteneur.prepend(canvas);
+  renderer.setClearColor(0x000000, 0);
+  const reduit = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(34, 1, 0.1, 30);
+  camera.position.set(0, 0.12, 3.9);
+  camera.lookAt(0, 0, 0);
+  const rnd = mulberry32(20261216);
+  const N = 340;
+  const cer = genererCerveau(N, rnd);
+  const syn = genererSynapses(cer.pos, cer.reg, N, rnd, 0.36);
+  const unif = uniformesCommuns();
+  unif.uForce.value = unif.uForce.value.map(() => 0.1);
+  unif.uCam.value = 3.9;
+  const matPoints = new ShaderMaterial({ uniforms: { ...unif, uPx: { value: 1 }, uEchelle: { value: 2.2 } }, vertexShader: VS_POINTS, fragmentShader: FS_POINTS,
+    transparent: true, depthWrite: false, blending: NormalBlending });
+  const gP = new BufferGeometry();
+  gP.setAttribute('position', new Float32BufferAttribute(cer.pos, 3));
+  gP.setAttribute('aRegion', new Float32BufferAttribute(cer.reg, 1));
+  gP.setAttribute('aGraine', new Float32BufferAttribute(cer.graine, 1));
+  gP.setAttribute('aTaille', new Float32BufferAttribute(cer.taille, 1));
+  const points = new Points(gP, matPoints); points.frustumCulled = false;
+  const matLignes = new ShaderMaterial({ uniforms: unif, vertexShader: VS_LIGNES, fragmentShader: FS_LIGNES, transparent: true, depthWrite: false, blending: NormalBlending });
+  const gL = new BufferGeometry();
+  gL.setAttribute('position', new Float32BufferAttribute(syn.p, 3));
+  gL.setAttribute('aRegion', new Float32BufferAttribute(syn.r, 1));
+  const lignes = new LineSegments(gL, matLignes); lignes.frustumCulled = false;
+  const cerveauG = new Group(); cerveauG.add(lignes, points); scene.add(cerveauG);
+
+  // Lueur dorée derrière le micro (le cœur)
+  const matLueur = new ShaderMaterial({ uniforms: { uPx: { value: 1 }, uEchelle: { value: 1 } }, vertexShader: VS_IMPULSIONS, fragmentShader: FS_POINTS,
+    transparent: true, depthWrite: false, blending: NormalBlending });
+  const gC = new BufferGeometry();
+  gC.setAttribute('position', new Float32BufferAttribute([0, 0.02, -0.4, 0, 0.02, -0.4], 3));
+  gC.setAttribute('aTaille', new Float32BufferAttribute([1.6, 0.8], 1));
+  gC.setAttribute('aCouleur', new Float32BufferAttribute([1.0, 0.72, 0.2, 1.0, 0.85, 0.4], 3));
+  gC.setAttribute('aAlpha', new Float32BufferAttribute([0.5, 0.7], 1));
+  const lueur = new Points(gC, matLueur); lueur.frustumCulled = false; scene.add(lueur);
+
+  // Le micro, modélisé : capsule à grille, bague dorée, étrier, pied
+  const micro = new Group();
+  const acier = new MeshStandardMaterial({ color: 0xc9d4e6, metalness: 0.85, roughness: 0.3 });
+  const marine = new MeshStandardMaterial({ color: 0x1b2c4d, metalness: 0.55, roughness: 0.4 });
+  const or = new MeshStandardMaterial({ color: 0xf5a300, metalness: 0.9, roughness: 0.28 });
+  const tete = new Mesh(new CapsuleGeometry(0.2, 0.34, 8, 28), marine);
+  const grille = new Mesh(new CapsuleGeometry(0.207, 0.34, 8, 14), new MeshStandardMaterial({ color: 0x9fb6d8, metalness: 0.7, roughness: 0.4, wireframe: true }));
+  const bague = new Mesh(new TorusGeometry(0.205, 0.026, 12, 40), or); bague.rotation.x = Math.PI / 2; bague.position.y = -0.1;
+  const etrier = new Mesh(new TorusGeometry(0.31, 0.03, 12, 40, Math.PI), acier); etrier.rotation.z = Math.PI; etrier.position.y = -0.04;
+  const tige = new Mesh(new CylinderGeometry(0.03, 0.03, 0.2, 14), acier); tige.position.y = -0.46;
+  const pied = new Mesh(new CylinderGeometry(0.17, 0.2, 0.045, 28), marine); pied.position.y = -0.57;
+  micro.add(tete, grille, bague, etrier, tige, pied);
+  micro.scale.setScalar(1.05); micro.position.y = 0.1;
+  scene.add(micro);
+  scene.add(new AmbientLight(0xffffff, 1.5));
+  const soleil = new DirectionalLight(0xffffff, 3); soleil.position.set(2, 3, 4); scene.add(soleil);
+  const reflet = new PointLight(0x6aa8ff, 4, 8); reflet.position.set(-2, -1, 2); scene.add(reflet);
+
+  const etat = { mode: 'repos', activite: 0, mic: 0, mot: 0 };
+  let temps = 0, dernier = 0, raf = 0, actif = true;
+  function dimensionner() {
+    const w = Math.max(1, conteneur.clientWidth || 72), h = Math.max(1, conteneur.clientHeight || 72);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
+    canvas.style.width = '100%'; canvas.style.height = '100%';
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+    const px = (h * dpr) / (2 * Math.tan((camera.fov * Math.PI) / 360));
+    matPoints.uniforms.uPx.value = px; matLueur.uniforms.uPx.value = px;
+  }
+  function image(maintenant) {
+    if (!actif) return;
+    const dt = dernier ? Math.min(0.1, (maintenant - dernier) / 1000) : 0.016;
+    dernier = maintenant; temps += dt;
+    const k = 1 - Math.exp(-dt * 5);
+    etat.activite = lerp(etat.activite, etat.mode === 'reflexion' ? 1 : 0, k);
+    etat.mic = lerp(etat.mic, etat.mode === 'ecoute' ? 0.7 : 0, k);
+    etat.mot = lerp(etat.mot, etat.mode === 'parle' ? 0.5 + 0.5 * Math.sin(temps * 9) : 0, k);
+    unif.uTime.value = temps; unif.uActivite.value = etat.activite; unif.uMic.value = etat.mic; unif.uMot.value = etat.mot;
+    cerveauG.rotation.y = temps * 0.55; cerveauG.rotation.x = Math.sin(temps * 0.4) * 0.18;
+    micro.rotation.y = -temps * 0.9; micro.rotation.z = Math.sin(temps * 0.7) * 0.08;
+    micro.scale.setScalar(1.05 * (1 + 0.09 * etat.mic * (0.5 + 0.5 * Math.sin(temps * 6)) + 0.05 * etat.mot));
+    renderer.render(scene, camera);
+    if (!reduit && !document.hidden) raf = requestAnimationFrame(image);
+  }
+  const relancer = () => { if (!document.hidden && !reduit) { cancelAnimationFrame(raf); dernier = 0; raf = requestAnimationFrame(image); } };
+  document.addEventListener('visibilitychange', relancer);
+  new ResizeObserver(() => { dimensionner(); if (reduit) image(16); }).observe(conteneur);
+  dimensionner();
+  temps = 2; image(16); relancer();
+  return { canvas, etat: (m) => { etat.mode = m === 'ecoute' || m === 'parle' || m === 'reflexion' ? m : 'repos'; },
+    arreter() { actif = false; cancelAnimationFrame(raf); renderer.dispose(); canvas.remove(); } };
+}
+
+if (typeof window !== 'undefined') window.Cerveau3D = { creer, creerMini, mini: null, REGIONS, ORDRE, disponible: webglDisponible, courant: null };

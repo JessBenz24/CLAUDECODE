@@ -171,6 +171,7 @@ function rendre() {
   const id = config ? 'config' : idSelection();
   const teinte = COULEURS[config ? 'priorites' : (vue === 'tableau' ? zoneOuverte : vue)] || '#9fd8ff';
   volet.classList.toggle('large', !config && (vue === 'apercu' || vue === 'calendrier' || zoneOuverte === 'rdv'));
+  volet.classList.toggle('volet-rdv', zoneOuverte === 'rdv' && !config);
   volet.style.setProperty('--teinte', teinte);
   document.body.classList.toggle('volet-ouvert', ouvert);
   volet.hidden = !ouvert;

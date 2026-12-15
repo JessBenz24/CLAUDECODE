@@ -683,3 +683,12 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
   .rdv-cal .cal-grille, .rdv-cal [class*="cal-"] { min-width: 0; }
   .mini-ligne .ml-texte, .mini-ligne > div { min-width: 0; overflow-wrap: anywhere; }
 }
+
+/* v6.6 — Rendez-vous : fenêtre plus grande, deux colonnes seulement si la place le permet */
+.volet.large.volet-rdv { width: min(1120px, calc(100vw - 400px)); left: calc(50% + 120px); max-height: min(86vh, 820px); }
+.volet.large .volet-corps { container-type: inline-size; }
+.rdv-deux { grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 760px) { .rdv-deux { grid-template-columns: minmax(340px, 1.1fr) minmax(300px, 1fr); } }
+.rdv-cal .cal-case { min-height: 46px; padding: 6px; }
+.rdv-jour .ligne, .rdv-jour .liste-hud > * { min-width: 0; }
+@media (max-width: 900px) { .volet.large.volet-rdv { width: calc(100vw - 20px); left: 50%; } }

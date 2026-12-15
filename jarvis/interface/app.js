@@ -1198,7 +1198,7 @@ $('#fond-fenetre').addEventListener('click', (ev) => { if (ev.target.id === 'fon
 const listeMenu = $('#menu-liste');
 listeMenu.addEventListener('pointermove', (ev) => {
   if (reduireMouvement) return;
-  listeMenu.querySelectorAll('.menu-item').forEach((it) => {
+  listeMenu.querySelectorAll('.menu-item, .groupe-tete').forEach((it) => {
     const r = it.getBoundingClientRect();
     const d = (ev.clientY - (r.top + r.height / 2)) / 60;
     const w = Math.exp(-d * d);
@@ -1206,7 +1206,7 @@ listeMenu.addEventListener('pointermove', (ev) => {
   });
 });
 listeMenu.addEventListener('pointerleave', () => {
-  if (!reduireMouvement) gsap.to('#menu-items .menu-item', { scale: 1, x: 0, rotationY: 0, duration: 0.3, ease: 'power2.out', overwrite: 'auto' });
+  if (!reduireMouvement) gsap.to('#menu-items .menu-item, #menu-items .groupe-tete', { scale: 1, x: 0, rotationY: 0, duration: 0.3, ease: 'power2.out', overwrite: 'auto' });
 });
 listeMenu.addEventListener('pointerover', (ev) => {
   const it = ev.target.closest('.menu-item');
@@ -1292,7 +1292,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const t = calme ? 0 : ms / 1000;
     const lignes = [...liste.querySelectorAll('.menu-item, .groupe-tete')].filter((el) => {
       const g = el.closest('.groupe');
-      return el.offsetHeight > 0 && !(g && !g.classList.contains('ouvert'));
+      return el.offsetHeight > 0 && !(g && !g.classList.contains('ouvert') && el.classList.contains('menu-item'));
     });
     const noeuds = lignes.map((el, i) => {
       const b = el.getBoundingClientRect();

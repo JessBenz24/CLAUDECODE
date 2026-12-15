@@ -797,3 +797,8 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
 }
 @media (max-width: 900px) { .menu-item, .groupe-tete { min-height: 42px; font-size: 15.5px; padding-left: 48px; } .menu-liste { width: 300px; } }
 @media (max-width: 900px) { body.volet-ouvert .menu-item { min-height: 40px; font-size: 14px; padding: 0 16px; } body.volet-ouvert .menu-liste { width: 100%; } }
+
+/* v6.16 — même police et même graisse pour tous les onglets ; l'onglet actif se reconnaît à sa couleur et à son nœud */
+.menu-item, .groupe-tete, .menu-item[aria-current="page"], .groupe.ouvert .groupe-tete { font-weight: 500; font-family: "Unbounded Jarvis", var(--ronde); }
+.groupe-tete { transform-style: preserve-3d; will-change: transform; transform-origin: 0 50%; text-shadow: 0 1px 0 #fff, 0 6px 16px rgba(255, 255, 255, 0.9), 0 8px 18px rgba(40, 70, 120, 0.12); }
+.groupe-tete:hover { color: #0c1a2e; }

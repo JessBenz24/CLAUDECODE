@@ -229,7 +229,7 @@ function rendreNavigation() {
   $('#menu-items').innerHTML = ligne('apercu', 'Vue d’ensemble', 'data-vue="apercu"', '')
     + ['priorites', 'rdv', 'infos', 'paiements', 'colis'].map(zoneLigne).join('')
     + groupe('suivi', 'Suivi', ['statistiques', 'en_cours', 'a_verifier'])
-    + groupe('plus', 'Plus', ['calendrier', 'newsletters', 'termine', 'evolution']);
+    + groupe('plus', 'Plus', ['newsletters', 'termine', 'evolution']);
 }
 let groupesOuverts = { suivi: false, plus: false };
 $('#menu-items').addEventListener('click', (ev) => {
@@ -356,7 +356,7 @@ function ligneColis(el) {
 const ZONES = [
   { id: 'priorites', nom: 'À traiter en priorité', x: 50, y: 50 },
   { id: 'paiements', nom: 'Paiements', x: 16, y: 44 },
-  { id: 'rdv', nom: 'Rendez-vous', x: 84, y: 44 },
+  { id: 'rdv', nom: 'Calendrier', x: 84, y: 44 },
   { id: 'infos', nom: 'Infos importantes', x: 50, y: 13 },
   { id: 'colis', nom: 'Colis', x: 50, y: 87 },
   { id: 'verifier', nom: 'À vérifier', x: 70, y: 80 },

@@ -597,3 +597,24 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
 .points { border-radius: 22px; background: rgba(255, 255, 255, 0.88); border: 1px solid transparent; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); transition: max-height 320ms var(--ease-out), opacity 220ms ease, padding 220ms ease; }
 .centre:hover .points, .centre:focus-within .points { padding: 12px 18px 12px 12px; border-color: #fff; box-shadow: 0 14px 40px rgba(40, 70, 120, 0.16); }
 .points li { text-shadow: none; }
+
+/* v6.2 : la commande vocale est un mini-cerveau avec un micro ; le compteur est juste à côté */
+.jarvis-bouton { width: 64px; height: 64px; right: 18px; bottom: 16px; border: 0; background: none; box-shadow: none; padding: 0; filter: drop-shadow(0 8px 14px rgba(47, 100, 190, 0.28)); transition: transform 200ms var(--ease-out), filter 200ms ease; }
+.jarvis-bouton:hover { transform: scale(1.1) rotate(-3deg); filter: drop-shadow(0 10px 20px rgba(47, 100, 190, 0.42)); }
+.jarvis-bouton .coeur { font-size: 0; }
+.jarvis-bouton .halo { border-color: rgba(47, 127, 216, 0.6); }
+.jarvis-bouton .anneau { border-color: rgba(47, 127, 216, 0.55); }
+.jarvis-bouton.parle { filter: drop-shadow(0 8px 24px rgba(245, 163, 0, 0.6)); }
+.centre { left: auto; right: 94px; bottom: 25px; }
+.centre .points { align-self: flex-end; }
+.centre { align-items: flex-end; }
+.pastille-compteur { transform-origin: 100% 100%; }
+.panneau-jarvis { background: linear-gradient(160deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.62)); border: 1px solid #fff; color: var(--texte);
+  -webkit-backdrop-filter: blur(26px) saturate(160%); backdrop-filter: blur(26px) saturate(160%); box-shadow: 0 24px 70px rgba(30, 60, 110, 0.22); bottom: 92px; z-index: 65; }
+.panneau-jarvis .tete { border-bottom-color: rgba(40, 70, 120, 0.12); }
+.bulle.moi { background: rgba(47, 127, 216, 0.14); }
+.bulle.jarvis { background: rgba(255, 255, 255, 0.8); border: 1px solid rgba(40, 70, 120, 0.1); }
+.saisie-jarvis { border-top-color: rgba(40, 70, 120, 0.12); }
+.saisie-jarvis input { background: rgba(255, 255, 255, 0.85); border: 1px solid rgba(40, 70, 120, 0.15); color: var(--texte); }
+@media (max-width: 900px) { .centre { left: auto; right: 86px; bottom: 22px; } .jarvis-bouton { right: 12px; bottom: 14px; } }
+.jarvis-bouton { width: 72px; height: 72px; } .centre { right: 98px; bottom: 28px; }

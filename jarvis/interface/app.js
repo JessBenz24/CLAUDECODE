@@ -1199,12 +1199,17 @@ const listeMenu = $('#menu-liste');
 listeMenu.addEventListener('pointermove', (ev) => {
   if (reduireMouvement) return;
   listeMenu.querySelectorAll('.menu-item, .groupe-tete').forEach((it) => {
+    const g = it.closest('.groupe');
+    if (g && !g.classList.contains('ouvert') && it.classList.contains('menu-item')) { gsap.set(it, { scale: 1, x: 0, rotationY: 0 }); return; }
     const r = it.getBoundingClientRect();
     const d = (ev.clientY - (r.top + r.height / 2)) / 60;
     const w = Math.exp(-d * d);
     gsap.to(it, { scale: 1 + 0.26 * w, x: 16 * w, rotationY: -16 * w, transformPerspective: 600, transformOrigin: '0 50%', duration: 0.2, ease: 'power2.out', overwrite: 'auto' });
   });
 });
+listeMenu.addEventListener('click', (ev) => {
+  if (ev.target.closest('[data-groupe-toggle]')) gsap.set('#menu-items .menu-item, #menu-items .groupe-tete', { scale: 1, x: 0, rotationY: 0 });
+}, true);
 listeMenu.addEventListener('pointerleave', () => {
   if (!reduireMouvement) gsap.to('#menu-items .menu-item, #menu-items .groupe-tete', { scale: 1, x: 0, rotationY: 0, duration: 0.3, ease: 'power2.out', overwrite: 'auto' });
 });

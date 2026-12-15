@@ -704,3 +704,8 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
   .rdv-cal .cal-case { min-height: 42px; padding: 4px 6px; border-radius: 12px; font-size: 13px; }
   .rdv-cal .cal-grille { gap: 4px; }
 }
+
+/* v6.8 — mémo dans « À traiter » */
+.memo { margin-top: 22px; }
+.memo .titre-section { margin: 0 2px 10px; font: 600 13px var(--ronde); color: var(--texte-2); }
+.memo .titre-section small { font-weight: 400; color: var(--texte-3); margin-left: 8px; }

@@ -227,7 +227,7 @@ function rendreNavigation() {
       <div class="groupe-corps"><div>${ids.map(pageLigne).join('')}</div></div></div>`;
   };
   $('#menu-items').innerHTML = ligne('apercu', 'Vue d’ensemble', 'data-vue="apercu"', '')
-    + ['priorites', 'rdv', 'infos', 'paiements', 'colis'].map(zoneLigne).join('')
+    + ['priorites', 'rdv', 'paiements', 'colis'].map(zoneLigne).join('')
     + groupe('suivi', 'Suivi', ['statistiques', 'en_cours', 'a_verifier'])
     + groupe('plus', 'Plus', ['newsletters', 'termine', 'evolution']);
 }
@@ -244,6 +244,7 @@ $('#menu-items').addEventListener('click', (ev) => {
 function menuOuvrir() {}   // le menu est toujours visible
 function choisir(id) {
   menuOuvrir(false);
+  if (id === 'infos') id = 'priorites';   // les infos importantes vivent dans « À traiter » (mémo)
   if (id === 'apercu') { vue = 'apercu'; zoneOuverte = null; }
   else if (id === 'tableau' || id === 'cerveau') { vue = 'tableau'; zoneOuverte = null; }
   else if (id === 'verifier' || id === 'a_verifier') { vue = 'a_verifier'; zoneOuverte = null; }
@@ -695,7 +696,14 @@ function vueApercu() {
 function vueZone(id) {
   if (id === 'rdv') return vueCalendrier('rdv');
   const items = elementsZone(id);
-  return `<div class="liste-hud">${items.length ? items.map(ROW_ZONE[id]).join('') : videHud('Rien à afficher pour le moment.')}</div>`;
+  let memo = '';
+  if (id === 'priorites') {
+    const ids = new Set(items.map((x) => x.id));
+    const infos = elementsZone('infos').filter((x) => !ids.has(x.id));
+    memo = `<div class="memo"><h3 class="titre-section">Mémo <small>à retenir, rien à faire</small></h3>
+      <div class="liste-hud">${infos.length ? infos.map(ligneInfo).join('') : videHud('Rien de particulier à retenir.')}</div></div>`;
+  }
+  return `<div class="liste-hud">${items.length ? items.map(ROW_ZONE[id]).join('') : videHud('Rien à afficher pour le moment.')}</div>${memo}`;
 }
 
 // ----- Autres vues -------------------------------------------------------

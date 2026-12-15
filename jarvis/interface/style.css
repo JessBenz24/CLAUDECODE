@@ -532,3 +532,14 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
   .menu { left: 12px; } .outils { right: 12px; }
 }
 @media (max-width: 600px) { .recherche, .champ input, .champ select, .champ textarea { font-size: 16px; } }
+
+/* v5.1 : le cerveau est nu (ni noms, ni chiffres, ni gros points) ; le menu passe devant et pousse le cerveau vers la droite */
+#etiquettes { display: none; }
+body.menu-ouvert .scene .cerveau-calque { transform: translateX(15vw); }
+body.menu-ouvert.volet-ouvert .scene .cerveau-calque { transform: translateX(0); }
+.menu-liste { width: min(330px, calc(100vw - 32px)); background: rgba(8, 14, 30, 0.7); }
+.menu-item { font-size: 16.5px; min-height: 48px; transform-origin: 0 50%; will-change: transform; }
+.menu-item .val { font-size: 13px; }
+@media (max-width: 900px) { body.menu-ouvert .scene .cerveau-calque { transform: translateX(10vw); } }
+body.menu-ouvert .centre { opacity: 0; pointer-events: none; }
+.menu-liste { overflow-x: hidden; padding: 8px 18px 8px 8px; }

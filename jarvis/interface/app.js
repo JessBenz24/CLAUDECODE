@@ -208,7 +208,7 @@ function rendreNavigation() {
   const nbEvol = (D.evolution?.propositions || []).filter((x) => x.statut === 'a_valider').length;
   const nb = { a_verifier: nbVerif || '', evolution: nbEvol || '' };
   const actif = idSelection();
-  const ligne = (id, libelle, attr, valeur) => `<button class="menu-item" role="menuitem" ${attr} style="--c:${COULEURS[id] || '#9fd8ff'}"
+  const ligne = (id, libelle, attr, valeur) => `<button class="menu-item" role="menuitem" data-region="${REGION_VUE[id] || (ZONES.some((z) => z.id === id) ? id : '')}" ${attr} style="--c:${COULEURS[id] || '#9fd8ff'}"
       ${actif === id ? 'aria-current="page"' : ''}><i class="pastille" aria-hidden="true"></i><span class="nom">${e(libelle)}</span>${valeur !== '' && valeur != null ? `<span class="val">${e(valeur)}</span>` : ''}</button>`;
   const zones = ZONES.filter((z) => z.id !== 'verifier').map((z) => {
     const items = elementsZone(z.id);
@@ -224,6 +224,8 @@ function menuOuvrir(ouvrir) {
   const deja = !liste.hidden;
   if (ouvrir === deja) return;
   liste.hidden = !ouvrir;
+  document.body.classList.toggle('menu-ouvert', ouvrir);
+  if (!ouvrir) cerveau3d?.survoler(null);
   btn.setAttribute('aria-expanded', String(ouvrir));
   if (ouvrir && mouvementActif()) {
     gsap.fromTo(liste, { opacity: 0, y: -8, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: 0.24, ease: 'power3.out', clearProps: 'transform,opacity' });
@@ -565,13 +567,12 @@ function pousserDonnees3D() {
     const items = elementsZone(z.id);
     zones[z.id] = {
       niveau: items.reduce((m, x) => Math.max(m, niveauDe(x)), 0), nombre: items.length,
-      items: z.id === 'priorites' ? [] : items.slice(0, 14).map((x) => ({ id: x.id, niveau: z.id === 'verifier' ? 1 : niveauDe(x),
-        poids: 0.35 + 0.2 * niveauDe(x) + (x.montant ? 0.1 : 0) })),
+      items: [],
     };
   }
   zones.priorites.niveau = niveauxZones.priorites || 0;
   const formation = (D.evolution?.propositions || []).filter((x) => ['proposee', 'a_valider'].includes(x.statut)).length;
-  cerveau3d.majDonnees(zones, formation);
+  cerveau3d.majDonnees(zones, 0 * formation);
 }
 function placerEtiquettes(pos) {
   const bornes = (v) => Math.min(92, Math.max(8, v * 100));
@@ -1101,6 +1102,23 @@ document.addEventListener('click', async (ev) => {
 
 $('#fenetre-fermer').addEventListener('click', fermerFenetre);
 $('#fond-fenetre').addEventListener('click', (ev) => { if (ev.target.id === 'fond-fenetre') fermerFenetre(); });
+// Menu : l'écriture grossit sous la souris, les voisins suivent en s'atténuant ; la région du cerveau s'allume
+const listeMenu = $('#menu-liste');
+listeMenu.addEventListener('pointermove', (ev) => {
+  if (reduireMouvement) return;
+  listeMenu.querySelectorAll('.menu-item').forEach((it) => {
+    const r = it.getBoundingClientRect();
+    const d = (ev.clientY - (r.top + r.height / 2)) / 58;
+    gsap.to(it, { scale: 1 + 0.22 * Math.exp(-d * d), transformOrigin: '0 50%', duration: 0.18, ease: 'power2.out', overwrite: 'auto' });
+  });
+});
+listeMenu.addEventListener('pointerleave', () => {
+  if (!reduireMouvement) gsap.to('#menu-items .menu-item', { scale: 1, duration: 0.25, ease: 'power2.out', overwrite: 'auto' });
+});
+listeMenu.addEventListener('pointerover', (ev) => {
+  const it = ev.target.closest('.menu-item');
+  cerveau3d?.survoler(it && it.dataset.region ? it.dataset.region : null);
+});
 $('#menu-btn').addEventListener('click', () => menuOuvrir($('#menu-liste').hidden));
 document.addEventListener('pointerdown', (ev) => { if (!ev.target.closest('#menu')) menuOuvrir(false); });
 $('#btn-actualiser').addEventListener('click', () => faire('actualiser'));

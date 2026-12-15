@@ -97,8 +97,18 @@ function genererSynapses(pos, reg, n, rnd, rayon = 0.17) {
 // ----- Shaders (lueur additive maîtrisée : pas de post-traitement, donc léger) ---------------------
 const COMMUN = `
 uniform float uTime, uActivite, uMic, uMot, uExposition, uCam;
-vec3 flux(vec3 p, float t) {   // dérive lente et continue : le même déplacement pour un point et pour les fils qui y sont attachés
-  return 0.03 * vec3(sin(t * 0.42 + p.y * 6.0 + p.z * 3.0), sin(t * 0.36 + p.z * 6.0 + p.x * 3.0), sin(t * 0.39 + p.x * 6.0 + p.y * 3.0));
+vec3 flux(vec3 p, float t) {   // dérive continue + tourbillon autour du cœur : même déplacement pour un point et pour les fils qui y sont attachés
+  vec3 d = 0.06 * vec3(sin(t * 0.7 + p.y * 6.0 + p.z * 3.0), sin(t * 0.6 + p.z * 6.0 + p.x * 3.0), sin(t * 0.65 + p.x * 6.0 + p.y * 3.0));
+  float a = (0.3 * sin(t * 0.21) + 0.12) * clamp(1.25 - length(p), 0.0, 1.0);
+  float c = cos(a), s = sin(a);
+  d.x += p.x * (c - 1.0) - p.z * s; d.z += p.x * s + p.z * (c - 1.0);
+  return d;
+}
+vec3 teinte(vec3 c, float a) {   // fait tourner la couleur dans le temps (espace YIQ)
+  float cs = cos(a), sn = sin(a);
+  float Y = dot(c, vec3(0.299, 0.587, 0.114)), I = dot(c, vec3(0.596, -0.274, -0.322)), Q = dot(c, vec3(0.211, -0.523, 0.312));
+  float I2 = I * cs - Q * sn, Q2 = I * sn + Q * cs;
+  return clamp(vec3(Y + 0.956 * I2 + 0.621 * Q2, Y - 0.272 * I2 - 0.647 * Q2, Y - 1.106 * I2 + 1.703 * Q2), 0.0, 1.0);
 }
 uniform float uForce[6]; uniform float uRouge[6]; uniform float uVis[6]; uniform vec3 uCouleur[6];
 vec3 couleurDe(int r) { return mix(uCouleur[r], vec3(1.0, 0.36, 0.42), uRouge[r]); }
@@ -117,7 +127,7 @@ void main() {
   float onde = uMic * max(sin(length(position) * 9.0 - uTime * 5.0), 0.0);
   float cascade = uActivite * step(0.8, fract(aGraine * 7.0 + uTime * 0.8));
   float lum = (0.2 + 0.24 * nappe + 0.22 * avant) * uVis[r] + f * 0.9 + cascade * 0.9 + onde * 0.9 + uMot * 0.45;
-  vec3 col = couleurDe(r);
+  vec3 col = teinte(couleurDe(r), (1.0 - f) * 0.9 * sin(uTime * 0.11 + dot(position, vec3(1.7, 1.1, 1.3)) * 2.2));
   col = mix(col, vec3(1.0, 0.9, 0.7), 0.16 * nappe * (1.0 - f));
   vCol = col; vA = clamp(lum, 0.0, 1.5);
   gl_Position = projectionMatrix * mv;
@@ -135,8 +145,8 @@ attribute float aRegion;
 varying vec3 vCol; varying float vA;
 void main() {
   int r = int(aRegion + 0.5);
-  vCol = couleurDe(r);
-  vA = (0.07 + 0.55 * uForce[r] + 0.25 * uActivite * (0.5 + 0.5 * sin(uTime * 3.0 + float(r)))) * uVis[r];
+  vCol = teinte(couleurDe(r), (1.0 - uForce[r]) * 0.9 * sin(uTime * 0.11 + dot(position, vec3(1.7, 1.1, 1.3)) * 2.2));
+  vA = (0.11 + 0.55 * uForce[r] + 0.25 * uActivite * (0.5 + 0.5 * sin(uTime * 3.0 + float(r)))) * uVis[r];
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position + flux(position, uTime), 1.0);
 }`;
 const FS_LIGNES = `
@@ -425,7 +435,7 @@ export function creer(conteneur, options = {}) {
     } else {
       cibleC.set(0, 0, 0);
       { const t = Math.tan((camera.fov * Math.PI) / 360); distC = Math.max(1.12 / (t * camera.aspect), 0.8 / t) * 1.05 * (camera.aspect < 0.9 ? 0.74 : 1); }
-      yawC = (reduit ? 0 : Math.sin(temps * 0.13) * 0.55 + parallaxe.x * 0.3) + manuel; pitchC = 0.14 + (reduit ? 0 : Math.sin(temps * 0.09) * 0.07 - parallaxe.y * 0.12);
+      yawC = (reduit ? 0 : Math.sin(temps * 0.17) * 0.8 + parallaxe.x * 0.4) + manuel; pitchC = 0.14 + (reduit ? 0 : Math.sin(temps * 0.12) * 0.1 - parallaxe.y * 0.15);
     }
     placerCamera(reduit ? 1 : k);
     // régions : survol, focus, battements, impulsions arrivées

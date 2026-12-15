@@ -7,5 +7,5 @@ export async function runAgent(provider: AgentProvider, message: string, history
   let text: string;
   try { text = await provider.respond({ message, skills, history, ctx }); }
   catch (e) { text = `Je n'ai pas pu répondre (${(e as Error).message}). Vérifie ta clé dans Réglages.`; }
-  return { id: crypto.randomUUID(), role: "agent", text, skills: skills.map((s) => s.name), at: Date.now() };
+  return { id: crypto.randomUUID(), role: "agent", text, skills: skills.map((s) => s.name), skillCategories: [...new Set(skills.map((s) => s.category))], at: Date.now() };
 }

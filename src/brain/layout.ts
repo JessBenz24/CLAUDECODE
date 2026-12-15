@@ -1,10 +1,10 @@
 export type BrainNode = {
   id: string; label: string; kind: "core" | "hub" | "leaf"; group: "core" | "skills" | "tasks" | "mails" | "agenda";
-  x: number; y: number; r: number; detail?: string; count?: number;
+  x: number; y: number; r: number; detail?: string; count?: number; fresh?: boolean; ref?: string;
 };
 export type BrainEdge = { id: string; from: string; to: string; kind: "main" | "leaf" | "cross" };
 export type BrainInput = {
-  skillCategories: { id: string; label: string; count: number }[];
+  skillCategories: { id: string; label: string; count: number; fresh?: boolean }[];
   tasks: { id: string; title: string; done: boolean }[];
   mails: { id: string; title: string; unread: boolean }[];
   events: { id: string; title: string; time: string }[];
@@ -34,11 +34,11 @@ function fan(n: number, centerAngle: number, hubX: number, hubY: number) {
 export function buildBrain(input: BrainInput): { nodes: BrainNode[]; edges: BrainEdge[] } {
   const nodes: BrainNode[] = [{ id: "core", label: "Jarvis", kind: "core", group: "core", x: CX, y: CY, r: 34 }];
   const edges: BrainEdge[] = [];
-  const leaves: Record<string, { id: string; label: string; detail?: string; r: number; count?: number }[]> = {
-    skills: input.skillCategories.map((c) => ({ id: `skill-${c.id}`, label: c.label, detail: `${c.count} skills`, r: 6 + Math.min(7, c.count / 2), count: c.count })),
-    tasks: input.tasks.slice(0, 8).map((t) => ({ id: `task-${t.id}`, label: t.title, detail: t.done ? "Terminée" : "À faire", r: t.done ? 5 : 8 })),
-    mails: input.mails.slice(0, 8).map((m) => ({ id: `mail-${m.id}`, label: m.title, detail: m.unread ? "Non lu" : "Lu", r: m.unread ? 8 : 5 })),
-    agenda: input.events.slice(0, 8).map((e) => ({ id: `event-${e.id}`, label: e.title, detail: e.time, r: 8 })),
+  const leaves: Record<string, { id: string; label: string; detail?: string; r: number; count?: number; fresh?: boolean; ref?: string }[]> = {
+    skills: input.skillCategories.map((c) => ({ id: `skill-${c.id}`, label: c.label, detail: c.fresh ? "Nouveau skill créé par Jarvis" : `${c.count} skills`, r: c.fresh ? 9 : 6 + Math.min(7, c.count / 2), count: c.count, fresh: c.fresh, ref: c.id })),
+    tasks: input.tasks.slice(0, 8).map((t) => ({ id: `task-${t.id}`, label: t.title, detail: t.done ? "Terminée" : "À faire", r: t.done ? 5 : 8, ref: t.id })),
+    mails: input.mails.slice(0, 8).map((m) => ({ id: `mail-${m.id}`, label: m.title, detail: m.unread ? "Non lu" : "Lu", r: m.unread ? 8 : 5, ref: m.id })),
+    agenda: input.events.slice(0, 8).map((e) => ({ id: `event-${e.id}`, label: e.title, detail: e.time, r: 8, ref: e.id })),
   };
   for (const h of HUBS) {
     const p = pol(CX, CY, HUB_R, h.angle);
@@ -47,7 +47,7 @@ export function buildBrain(input: BrainInput): { nodes: BrainNode[]; edges: Brai
     edges.push({ id: `e-core-${h.id}`, from: "core", to: h.id, kind: "main" });
     fan(list.length, h.angle, p.x, p.y).forEach((pt, i) => {
       const l = list[i];
-      nodes.push({ id: l.id, label: l.label, kind: "leaf", group: h.group, x: pt.x, y: pt.y, r: l.r, detail: l.detail, count: l.count });
+      nodes.push({ id: l.id, label: l.label, kind: "leaf", group: h.group, x: pt.x, y: pt.y, r: l.r, detail: l.detail, count: l.count, fresh: l.fresh, ref: l.ref });
       edges.push({ id: `e-${h.id}-${l.id}`, from: h.id, to: l.id, kind: "leaf" });
     });
   }

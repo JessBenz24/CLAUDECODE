@@ -5,7 +5,7 @@ export type Task = {
   source: "manuel" | "mail" | "agenda" | "agent"; createdAt: number;
 };
 
-export type Message = { id: string; role: "user" | "agent"; text: string; skills?: string[]; at: number };
+export type Message = { id: string; role: "user" | "agent"; text: string; skills?: string[]; skillCategories?: string[]; at: number };
 
 /** Une amélioration proposée par l'agent : jamais active sans validation. */
 export type SkillProposal = {

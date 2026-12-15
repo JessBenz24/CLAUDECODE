@@ -1,36 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { runAgent } from "../agent/agent";
-import { claudeProvider, localProvider } from "../agent/providers";
-import { detectRepetition, proposeSkill } from "../agent/evolution";
-import type { Message, SkillProposal, Task } from "../agent/types";
+import type { Message } from "../agent/types";
 
-type P = { messages: Message[]; setMessages: (f: (m: Message[]) => Message[]) => void; tasks: Task[]; addTask: (t: string) => void;
-  apiKey: string; proposals: SkillProposal[]; setProposals: (f: (p: SkillProposal[]) => SkillProposal[]) => void };
-
-export function Chat({ messages, setMessages, tasks, addTask, apiKey, proposals, setProposals }: P) {
+export function Chat({ messages, busy, ask, apiKey }: { messages: Message[]; busy: boolean; ask: (t: string) => Promise<void>; apiKey: string }) {
   const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, busy]);
-
-  const send = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const t = text.trim(); if (!t || busy) return;
-    setText(""); setBusy(true);
-    const user: Message = { id: crypto.randomUUID(), role: "user", text: t, at: Date.now() };
-    setMessages((m) => [...m, user]);
-    const provider = apiKey ? claudeProvider(apiKey) : localProvider;
-    const reply = await runAgent(provider, t, messages, { tasks, addTask });
-    setMessages((m) => [...m, reply]); setBusy(false);
-
-    // Auto-évolution : une demande récurrente devient une proposition de skill (à valider dans l'onglet Skills).
-    const rep = detectRepetition([...messages, user].filter((m) => m.role === "user").map((m) => m.text));
-    if (rep && !proposals.some((p) => p.reason.includes(rep))) {
-      setProposals((p) => [proposeSkill(rep, `Routine pour : « ${rep} … »`, `# ${rep}\n\nDécris ici les étapes de cette routine.`, `Demande récurrente détectée : « ${rep} »`), ...p]);
-      setMessages((m) => [...m, { id: crypto.randomUUID(), role: "agent", text: "Tu me demandes souvent ça : j'ai préparé un skill, à valider dans l'onglet Skills.", at: Date.now() }]);
-    }
-  };
+  const send = (e: React.FormEvent) => { e.preventDefault(); const t = text.trim(); if (!t) return; setText(""); void ask(t); };
 
   return (
     <div className="chat">

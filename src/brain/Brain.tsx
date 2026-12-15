@@ -6,7 +6,7 @@ const COLORS: Record<BrainNode["group"], string> = {
   core: "#e6399b", skills: "#7c5cff", tasks: "#e6399b", mails: "#4cc3ff", agenda: "#3ddc97",
 };
 
-export function Brain({ input, onOpen, busy }: { input: BrainInput; onOpen: (group: BrainNode["group"]) => void; busy?: boolean }) {
+export function Brain({ input, onSelect, selected, busy, lit = [] }: { input: BrainInput; onSelect: (n: BrainNode | null) => void; selected?: string | null; busy?: boolean; lit?: string[] }) {
   const { nodes, edges } = useMemo(() => buildBrain(input), [input]);
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
   const [hover, setHover] = useState<string | null>(null);
@@ -21,8 +21,9 @@ export function Brain({ input, onOpen, busy }: { input: BrainInput; onOpen: (gro
     if (n?.kind === "leaf") { s.add(`hub-${n.group}`); s.add("core"); }
     return s;
   }, [hover, edges, byId]);
+  const litSet = useMemo(() => new Set(lit.map((c) => `skill-${c}`)), [lit]);
   const dim = (id: string) => (linked && !linked.has(id) ? 0.14 : 1);
-  const active = hover ? byId.get(hover) : null;
+  const active = hover ? byId.get(hover) : selected ? byId.get(selected) : null;
 
   return (
     <div className="brain">
@@ -59,14 +60,19 @@ export function Brain({ input, onOpen, busy }: { input: BrainInput; onOpen: (gro
             const c = COLORS[n.group];
             const float = reduce || n.kind === "core" ? undefined : { y: [0, i % 2 ? -4 : 4, 0] };
             return (
-              <motion.g key={n.id} style={{ originX: `${n.x}px`, originY: `${n.y}px`, cursor: n.kind === "leaf" ? "default" : "pointer" }}
+              <motion.g key={n.id} style={{ originX: `${n.x}px`, originY: `${n.y}px`, cursor: "pointer" }}
                 initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: dim(n.id) }} exit={{ scale: 0, opacity: 0 }}
                 transition={{ type: "spring", stiffness: 260, damping: 20, delay: 0.1 + i * 0.012 }}
                 onHoverStart={() => setHover(n.id)} onHoverEnd={() => setHover(null)}
-                onClick={() => n.kind !== "leaf" && onOpen(n.group)} tabIndex={0} role="button" aria-label={`${n.label}${n.detail ? " : " + n.detail : ""}`}
+                onClick={() => onSelect(n.id === selected ? null : n)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelect(n.id === selected ? null : n)} tabIndex={0} role="button" aria-label={`${n.label}${n.detail ? " : " + n.detail : ""}`}
                 onFocus={() => setHover(n.id)} onBlur={() => setHover(null)}>
                 <motion.g animate={float} transition={{ duration: 3 + (i % 4) * 0.7, repeat: Infinity, ease: "easeInOut" }}>
                   <circle cx={n.x} cy={n.y} r={n.r + 9} fill={c} opacity={n.kind === "leaf" ? 0.1 : 0.18} />
+                  {(litSet.has(n.id) || n.fresh) && (
+                    <motion.circle cx={n.x} cy={n.y} r={n.r + 6} fill="none" stroke={n.fresh ? "#ffd166" : "#fff"} strokeWidth={2}
+                      animate={{ r: [n.r + 4, n.r + 22], opacity: [0.9, 0] }} transition={{ duration: 1.4, repeat: Infinity, ease: "easeOut" }} />
+                  )}
+                  {n.id === selected && <circle cx={n.x} cy={n.y} r={n.r + 6} fill="none" stroke="var(--text)" strokeWidth={1.5} strokeDasharray="3 3" />}
                   <circle cx={n.x} cy={n.y} r={n.r} fill={n.kind === "core" ? c : "var(--bg)"} stroke={c} strokeWidth={n.kind === "leaf" ? 1.8 : 2.4} />
                   {n.kind === "core" && <circle cx={n.x} cy={n.y} r={n.r - 12} fill="var(--bg)" opacity=".85" />}
                   {n.kind !== "leaf" && (
@@ -86,10 +92,10 @@ export function Brain({ input, onOpen, busy }: { input: BrainInput; onOpen: (gro
             <motion.div key={active.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
               <span className="dotc" style={{ background: COLORS[active.group] }} />
               <b>{active.label}</b>{active.detail && <span className="muted"> · {active.detail}</span>}
-              {active.kind === "hub" && <span className="muted"> · cliquer pour ouvrir</span>}
+              
             </motion.div>
           ) : (
-            <motion.span key="idle" className="muted" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>Survole un point pour voir ses connexions.</motion.span>
+            <motion.span key="idle" className="muted" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>Survole un point pour voir ses connexions, clique pour ouvrir sa fiche.</motion.span>
           )}
         </AnimatePresence>
       </div>

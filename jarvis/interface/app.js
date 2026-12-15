@@ -1018,7 +1018,7 @@ function vueEvolution() {
       + (f.url && f.origine !== 'demo' ? `<a class="btn-hud" href="${e(f.url)}" target="_blank" rel="noopener">Voir</a>` : ''),
   })).join('');
   return `<h1 class="salut">Évolution</h1>
-    <p class="synthese">Jarvis apprend et veille tout seul. Rien n’est installé ni modifié sans votre validation, et tout peut être annulé.</p>
+    <p class="synthese"><b>À quoi ça sert :</b> Jarvis s’améliore avec le temps. Chaque semaine, il note ce qu’il a appris sur tes mails (Journal) et cherche de nouvelles compétences utiles (Veille). Quand il en trouve une, il te la propose ici : tu lis, puis tu valides ou tu refuses. Rien n’est installé sans ton accord, et tout peut être annulé.</p>
     ${titreHud('Propositions', actives.length)}
     <div class="grille-evo">${actives.map(carteEvo).join('') || '<p class="vide-hud">Aucune proposition en attente.</p>'}</div>
     ${titreHud('Journal d’apprentissage', '')}

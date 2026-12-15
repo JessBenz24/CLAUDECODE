@@ -717,3 +717,22 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
 @media (min-width: 901px) { .traiter-deux { grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr) !important; } }
 @media (max-width: 900px) { .traiter-deux { grid-template-columns: minmax(0, 1fr) !important; } .traiter-deux .memo { position: static; } }
 .volet.large.volet-rdv { max-height: min(80vh, 740px); }
+
+/* v6.10 — mobile : quand une fenêtre est ouverte, le menu devient une barre de pastilles à faire défiler */
+@media (max-width: 900px) {
+  body.volet-ouvert .menu { display: block; position: fixed; left: 0; right: 0; top: max(64px, calc(env(safe-area-inset-top) + 56px)); transform: none; max-height: none; z-index: 70; }
+  body.volet-ouvert .menu-liste { width: 100%; padding: 4px 12px 8px; max-height: none; }
+  body.volet-ouvert .menu-pied, body.volet-ouvert #menu-items::before, body.volet-ouvert .groupe-tete, body.volet-ouvert .menu-item .tic { display: none; }
+  body.volet-ouvert #menu-items { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+  body.volet-ouvert #menu-items::-webkit-scrollbar { display: none; }
+  body.volet-ouvert .groupe, body.volet-ouvert .groupe-corps, body.volet-ouvert .groupe-corps > div { display: contents; }
+  body.volet-ouvert .groupe:not(.ouvert) .menu-item { visibility: visible; }
+  body.volet-ouvert .menu-item { flex: none; width: auto; min-height: 38px; padding: 0 14px; border-radius: 999px; font-size: 13px; white-space: nowrap;
+    background: rgba(255, 255, 255, 0.78) !important; border: 1px solid #fff; box-shadow: 0 4px 14px rgba(40, 70, 120, 0.12); transform: none !important; }
+  body.volet-ouvert .menu-item[aria-current="page"] { background: color-mix(in srgb, var(--c) 18%, #fff) !important; border-color: var(--c); }
+  body.volet-ouvert .menu-item .val { margin-left: 8px; }
+  body.volet-ouvert .volet { top: calc(50% + 46px); max-height: calc(100vh - 150px); }
+}
+.volet-corps .carte-evo, .volet-corps .cadre { min-width: 0; max-width: 100%; overflow-wrap: anywhere; box-sizing: border-box; }
+.volet-corps .carte-evo [class*="actions"], .volet-corps .carte-evo .btn-hud { flex-wrap: wrap; }
+@media (max-width: 900px) { .volet-corps .carte-evo [class*="actions"] { display: flex; flex-wrap: wrap; gap: 8px; } .volet-corps .carte-evo .btn-hud { flex: 1 1 auto; } }

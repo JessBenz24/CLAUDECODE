@@ -421,9 +421,9 @@ export function creer(conteneur, options = {}) {
     // régions : survol, focus, battements, impulsions arrivées
     for (const id of ORDRE) {
       const i = ORDRE.indexOf(id);
-      let cibleForce = etat.survol === id ? 0.55 : 0;
+      let cibleForce = etat.survol === id ? 1.0 : 0;
       if (etat.focus === id) cibleForce = 0.7;
-      if (etat.niveaux[id] >= 3) { const b = battementCoeur(temps); cibleForce = Math.max(cibleForce, 0.15 + 0.55 * b); unif.uRouge.value[i] = 0.2 + 0.7 * b; }
+      if (etat.niveaux[id] >= 3) { cibleForce = Math.max(cibleForce, 0.12); unif.uRouge.value[i] = lerp(unif.uRouge.value[i], 0.55, k); }   // critique : teinte rouge fixe, sans clignotement
       else unif.uRouge.value[i] = lerp(unif.uRouge.value[i], etat.niveaux[id] === 2 ? 0.25 : 0, k);
       etat.force[id] = Math.max(lerp(etat.force[id], cibleForce, k * 1.4), cibleForce > 0 ? 0 : etat.force[id] * (1 - dt * 2.2));
       unif.uForce.value[i] = etat.force[id];

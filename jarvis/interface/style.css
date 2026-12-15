@@ -580,3 +580,4 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
   .centre { right: 84px; bottom: 16px; width: auto; padding: 10px 16px; }
   .centre .synthese, .centre .budget { display: none; }
 }
+.menu-liste { padding-right: 40px; width: 320px; }

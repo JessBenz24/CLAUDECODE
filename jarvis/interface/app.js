@@ -210,13 +210,34 @@ function rendreNavigation() {
   const actif = idSelection();
   const ligne = (id, libelle, attr, valeur) => `<button class="menu-item" role="menuitem" data-region="${REGION_VUE[id] || (ZONES.some((z) => z.id === id) ? id : '')}" ${attr} style="--c:${COULEURS[id] || '#9fd8ff'}"
       ${actif === id ? 'aria-current="page"' : ''}><i class="tic" aria-hidden="true"></i><span class="nom">${e(libelle)}</span>${valeur !== '' && valeur != null ? `<span class="val">${e(valeur)}</span>` : ''}</button>`;
-  const zones = ZONES.filter((z) => z.id !== 'verifier').map((z) => {
-    const items = elementsZone(z.id);
-    return ligne(z.id, z.nom, `data-zone="${z.id}"`, z.id === 'paiements' ? euros(somme(items)) : items.length);
-  }).join('');
-  const pages = VUES.filter(([id]) => id !== 'tableau').map(([id, l]) => ligne(id, l, `data-vue="${id}"`, nb[id])).join('');
-  $('#menu-items').innerHTML = ligne('priorites', 'Vue d’ensemble', 'data-vue="apercu"', '') + '<hr>' + zones + '<hr>' + pages;
+  const zoneLigne = (id) => {
+    const z = ZONES.find((x) => x.id === id);
+    const items = elementsZone(id);
+    return ligne(id, z.nom, `data-zone="${id}"`, id === 'paiements' ? euros(somme(items)) : items.length);
+  };
+  const pageLigne = (id) => ligne(id, (VUES.find((v) => v[0] === id) || [])[1], `data-vue="${id}"`, nb[id]);
+  const groupe = (cle, titre, ids) => {
+    const ouvert = groupesOuverts[cle] || ids.includes(actif);
+    return `<div class="groupe${ouvert ? ' ouvert' : ''}" data-groupe="${cle}">
+      <button class="groupe-tete" data-groupe-toggle="${cle}" aria-expanded="${ouvert}"><i class="tic" aria-hidden="true"></i><span>${titre}</span>
+        <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="groupe-corps"><div>${ids.map(pageLigne).join('')}</div></div></div>`;
+  };
+  $('#menu-items').innerHTML = ligne('priorites', 'Vue d’ensemble', 'data-vue="apercu"', '')
+    + ['priorites', 'rdv', 'infos', 'paiements', 'colis'].map(zoneLigne).join('')
+    + groupe('suivi', 'Suivi', ['statistiques', 'en_cours', 'a_verifier'])
+    + groupe('plus', 'Plus', ['calendrier', 'newsletters', 'termine', 'evolution']);
 }
+let groupesOuverts = { suivi: false, plus: false };
+$('#menu-items').addEventListener('click', (ev) => {
+  const t = ev.target.closest('[data-groupe-toggle]');
+  if (!t) return;
+  const cle = t.dataset.groupeToggle;
+  groupesOuverts[cle] = !groupesOuverts[cle];
+  const g = t.closest('.groupe');
+  g.classList.toggle('ouvert', groupesOuverts[cle]);
+  t.setAttribute('aria-expanded', String(groupesOuverts[cle]));
+});
 function menuOuvrir() {}   // le menu est toujours visible
 function choisir(id) {
   menuOuvrir(false);

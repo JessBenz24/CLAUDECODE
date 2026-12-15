@@ -842,3 +842,20 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
   body.volet-ouvert .menu { left: 14px; top: 110px; transform: none; }
   .menu-item, .groupe-tete { overflow: visible; }
 }
+
+/* v6.21 — les fenêtres d'ajout et de saisie (bouton +) ont exactement la même taille, la même place et le même verre que les pages */
+.fond-fenetre { display: block; padding: 0; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; z-index: 64; }
+.fond-fenetre[hidden] { display: none; }
+.fond-fenetre .fenetre { --teinte: #2f7fd8; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: calc(100vw - 20px); max-width: none; max-height: calc(100vh - 150px); border-radius: 32px; padding: 0; overflow: hidden;
+  display: flex; flex-direction: column;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.78), color-mix(in srgb, var(--teinte) 7%, rgba(255, 255, 255, 0.62)));
+  border: 1px solid rgba(255, 255, 255, 0.9); -webkit-backdrop-filter: blur(26px) saturate(170%); backdrop-filter: blur(26px) saturate(170%);
+  box-shadow: 0 40px 90px rgba(30, 60, 110, 0.2), 0 0 0 1px color-mix(in srgb, var(--teinte) 14%, transparent), inset 0 1px 0 #fff, inset 0 -1px 0 rgba(255, 255, 255, 0.4); }
+.fond-fenetre .fenetre-entete { margin: 0; padding: 16px 16px 10px 24px; flex: none; }
+.fond-fenetre .fenetre h2 { font: 600 18px/1.2 "Unbounded Jarvis", var(--ronde); letter-spacing: -0.01em; color: color-mix(in srgb, var(--teinte) 82%, #0c1a2e); }
+.fond-fenetre #fenetre-contenu { flex: 1; min-height: 0; overflow: auto; padding: 4px 24px 22px; }
+@media (min-width: 901px) {
+  .fond-fenetre .fenetre { width: min(1200px, calc(100vw - 340px)); height: min(80vh, 740px); max-height: none; left: calc(310px + (100vw - 340px) / 2); }
+}
+@media (max-width: 900px) { body .fond-fenetre .fenetre { top: calc(50% + 46px); height: calc(100vh - 150px); max-height: none; } }

@@ -170,8 +170,8 @@ function rendre() {
   const etaitOuvert = !volet.hidden;
   const id = config ? 'config' : idSelection();
   const teinte = COULEURS[config ? 'priorites' : (vue === 'tableau' ? zoneOuverte : vue)] || '#9fd8ff';
-  volet.classList.toggle('large', !config && (vue === 'apercu' || vue === 'calendrier' || (zoneOuverte === 'rdv' || zoneOuverte === 'priorites')));
-  volet.classList.toggle('volet-rdv', (zoneOuverte === 'rdv' || zoneOuverte === 'priorites') && !config);
+  volet.classList.toggle('large', !config && (vue === 'apercu' || vue === 'calendrier' || (zoneOuverte === 'rdv' || zoneOuverte === 'priorites' || zoneOuverte === 'colis')));
+  volet.classList.toggle('volet-rdv', (zoneOuverte === 'rdv' || zoneOuverte === 'priorites' || zoneOuverte === 'colis') && !config);
   volet.style.setProperty('--teinte', teinte);
   document.body.classList.toggle('volet-ouvert', ouvert);
   volet.hidden = !ouvert;
@@ -347,7 +347,7 @@ function ligneColis(el) {
   const limite = el.date_limite ? ` · retrait avant le ${dateCourte(el.date_limite)}` : '';
   return ligne(el, {
     titre: el.titre,
-    sous: `${tagNiveau(el)} ${e(el.transporteur || '')} · ${e(etat)}${e(limite)}`,
+    sous: `${tagNiveau(el)} ${[e(el.transporteur || ''), e(etat)].filter(Boolean).join(' · ')}${e(limite)}`,
     droite: `<div class="colis-barre" style="width:96px">${barres}</div>`,
     actions: el.lien_suivi ? `<a class="btn-hud" href="${e(el.lien_suivi)}" target="_blank" rel="noopener">Suivre</a>` : '',
   });
@@ -704,6 +704,11 @@ function vueZone(id) {
     const infos = elementsZone('infos').filter((x) => !ids.has(x.id));
     memo = `<div class="memo"><h3 class="titre-section">Mémo <small>à retenir, rien à faire</small></h3>
       <div class="liste-hud">${infos.length ? infos.map(ligneInfo).join('') : videHud('Rien de particulier à retenir.')}</div></div>`;
+  }
+  if (id === 'colis') {
+    const sec = (titre, arr, vide) => `<div class="colonne-livraison"><h3 class="titre-section">${titre} <small>${arr.length}</small></h3>
+      <div class="liste-hud">${arr.length ? arr.map(ROW_ZONE.colis).join('') : videHud(vide)}</div></div>`;
+    return `<div class="traiter-deux deux-egal">${sec('Livraisons', items.filter((x) => x.type !== 'retour'), 'Aucune livraison en cours.')}${sec('Retours', items.filter((x) => x.type === 'retour'), 'Aucun retour en cours.')}</div>`;
   }
   const liste = `<div class="liste-hud">${items.length ? items.map(ROW_ZONE[id]).join('') : videHud('Rien à afficher pour le moment.')}</div>`;
   if (id === 'priorites') return `<div class="traiter-deux"><div class="traiter-liste">${liste}</div>${memo}</div>`;

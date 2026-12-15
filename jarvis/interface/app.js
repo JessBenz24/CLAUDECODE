@@ -17,6 +17,10 @@ const VUES = [
   ['tableau', 'Tableau'], ['en_cours', 'En cours'], ['a_verifier', 'À vérifier'], ['calendrier', 'Calendrier'],
   ['statistiques', 'Statistiques'], ['newsletters', 'Newsletters'], ['termine', 'Terminé'], ['evolution', 'Évolution'],
 ];
+const COULEURS = { priorites: '#d7f6ff', paiements: '#5aa2ff', rdv: '#4fe0b0', infos: '#a98bff', colis: '#55c7e6', verifier: '#f070d0',
+  a_verifier: '#f070d0', en_cours: '#ffb86b', calendrier: '#4fe0b0', statistiques: '#5aa2ff', newsletters: '#a98bff', termine: '#8fa3bd', evolution: '#f070d0' };
+// Région du cerveau survolée par la caméra quand on ouvre une page
+const REGION_VUE = { en_cours: 'priorites', a_verifier: 'verifier', calendrier: 'rdv', statistiques: 'paiements', newsletters: 'infos', evolution: 'verifier' };
 const NIVEAU_LIBELLE = ['Normal', 'Surveiller', 'Important', 'Critique'];
 const STATUT_COLIS = {
   commande: 'Commandé', expedie: 'Expédié', en_livraison: 'En livraison', point_relais: 'Point relais',
@@ -112,30 +116,18 @@ function entrer(racine = $('#principal')) {
   }
 }
 
-function changementDeVue() {
-  if (!mouvementActif()) return;
-  gsap.fromTo('#principal', { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: 0.22, ease: 'power2.out', clearProps: 'transform' });
-}
-
 function animerHistogramme() {
   if (!mouvementActif() || statsAnimees || !document.querySelector('.histo')) return;
   statsAnimees = true;
   gsap.from('.histo .barre', { scaleY: 0.04, transformOrigin: '50% 100%', duration: 0.5, ease: 'power3.out', stagger: 0.06 });
 }
 
-// Première apparition du tableau : le réacteur s'allume, le compteur monte, les jauges se remplissent
+// Première apparition : le cerveau s'allume, les noms des régions apparaissent un à un
 function demarrageTableau() {
   if (bootFait || !mouvementActif()) return;
   bootFait = true;
-  gsap.fromTo('#cerveau3d, #reseau', { opacity: 0 }, { opacity: 1, duration: 0.9, ease: 'power2.out' });
-  gsap.fromTo('.zone-cerveau', { opacity: 0, scale: 0.92 }, { opacity: 1, scale: 1, duration: 0.5, ease: 'power2.out', stagger: 0.07, delay: 0.25, clearProps: 'transform' });
-  const compteur = $('#compteur-prio');
-  if (compteur) {
-    const cible = { n: 0 };
-    const fin = Number(compteur.dataset.valeur) || 0;
-    gsap.to(cible, { n: fin, duration: 1.1, ease: 'power2.out', onUpdate: () => { compteur.textContent = Math.round(cible.n); } });
-  }
-  gsap.fromTo('.ruban-item .jauge > span', { scaleX: 0 }, { scaleX: 1, transformOrigin: '0 50%', duration: 0.9, ease: 'power3.out', delay: 0.3 });
+  gsap.fromTo('#cerveau', { opacity: 0 }, { opacity: 1, duration: 1.1, ease: 'power2.out' });
+  gsap.fromTo('.zone-cerveau', { opacity: 0 }, { opacity: 1, duration: 0.6, ease: 'power2.out', stagger: 0.08, delay: 0.5 });
 }
 
 // ----- Chargement et rendu ---------------------------------------------
@@ -151,6 +143,15 @@ async function charger() {
   }
 }
 
+let derniereRegion;
+let dernierVueId = null;
+function regionActive() { return vue === 'tableau' ? zoneOuverte : (REGION_VUE[vue] ?? null); }
+function idSelection() { return vue === 'tableau' ? (zoneOuverte || 'apercu') : vue; }
+function titreSelection() {
+  if (vue === 'tableau') return zoneOuverte ? ZONES.find((z) => z.id === zoneOuverte).nom : '';
+  return (VUES.find(([id]) => id === vue) || [])[1] || '';
+}
+
 function rendre() {
   if (!D) return;
   const config = D.mode === 'non_connecte';
@@ -161,37 +162,84 @@ function rendre() {
     : `${st.texte}${st.dernier_cycle ? ' · vérifié à ' + heure(st.dernier_cycle) : ''}`;
   $('#statut').classList.toggle('erreur', Boolean(st.erreur));
   rendreNavigation();
+  majScene();
 
-  let html;
-  if (config) {
-    html = ecranConfig();
-  } else {
-    const vues = { tableau: vueTableau, en_cours: vueEnCours, a_verifier: vueVerifier, calendrier: vueCalendrier,
+  const ouvert = config || vue !== 'tableau' || Boolean(zoneOuverte);
+  const volet = $('#volet');
+  const etaitOuvert = !volet.hidden;
+  const id = config ? 'config' : idSelection();
+  const teinte = COULEURS[config ? 'priorites' : (vue === 'tableau' ? zoneOuverte : vue)] || '#9fd8ff';
+  volet.style.setProperty('--teinte', teinte);
+  document.body.classList.toggle('volet-ouvert', ouvert);
+  volet.hidden = !ouvert;
+  $('#volet-nom').textContent = config ? 'Connexion' : titreSelection();
+  $('#volet-nb').textContent = !config && vue === 'tableau' && zoneOuverte ? String(elementsZone(zoneOuverte).length) : '';
+
+  let html = '';
+  if (config) html = ecranConfig();
+  else if (vue === 'tableau') html = zoneOuverte ? vueZone(zoneOuverte) : '';
+  else {
+    const vues = { en_cours: vueEnCours, a_verifier: vueVerifier, calendrier: vueCalendrier,
       statistiques: vueStats, newsletters: vueNewsletters, termine: vueTermine, evolution: vueEvolution };
-    html = (vues[vue] || vueTableau)();
+    html = (vues[vue] || vueEnCours)();
   }
   if (html !== dernierHtml) {       // rien n'a changé : pas de réécriture, pas de saut visuel
     dernierHtml = html;
-    const principal = $('#principal');
-    principal.innerHTML = html;
-    entrer(principal);
+    $('#principal').innerHTML = html;
+    entrer($('#principal'));
     if (!config && vue === 'statistiques') animerHistogramme();
-    if (!config && vue === 'tableau') { demarrerReseau(); demarrageTableau(); appliquerCamera(false); }
   }
-  if (config || vue !== 'tableau') { fermerTiroir(); if (cerveau3d) cerveau3d.pause(true); }
-  else { rendreTiroir(); positionnerTiroir(); }
+  if (ouvert && (!etaitOuvert || id !== dernierVueId) && mouvementActif()) {
+    gsap.fromTo(volet, { opacity: 0, y: 14, scale: 0.985 }, { opacity: 1, y: 0, scale: 1, duration: 0.34, ease: 'power3.out', clearProps: 'transform,opacity' });
+    $('#principal').scrollTop = 0;
+  }
+  dernierVueId = id;
+
+  demarrerReseau();
+  const region = config ? null : regionActive();
+  if (cerveau3d && region !== derniereRegion) { derniereRegion = region; cerveau3d.focus(region); }
+  demarrageTableau();
   evenements3D();
 }
 
+// Menu déroulant : toutes les rubriques, chacune avec la couleur de sa région
 function rendreNavigation() {
   const nbVerif = (D.a_verifier?.propositions || []).length + (D.a_verifier?.envoi_en_attente ? 1 : 0);
   const nbEvol = (D.evolution?.propositions || []).filter((x) => x.statut === 'a_valider').length;
-  const badge = { a_verifier: nbVerif, evolution: nbEvol };
-  const boutons = VUES.map(([id, libelle]) =>
-    `<button class="onglet" data-vue="${id}" ${vue === id ? 'aria-current="page"' : ''}>${libelle}${badge[id] ? `<span class="badge-nb" aria-label="${badge[id]} en attente">${badge[id]}</span>` : ''}</button>`).join('');
-  $('#onglets-haut').innerHTML = boutons;
-  $('#barre-bas').innerHTML = boutons;
+  const nb = { a_verifier: nbVerif || '', evolution: nbEvol || '' };
+  const actif = idSelection();
+  const ligne = (id, libelle, attr, valeur) => `<button class="menu-item" role="menuitem" ${attr} style="--c:${COULEURS[id] || '#9fd8ff'}"
+      ${actif === id ? 'aria-current="page"' : ''}><i class="pastille" aria-hidden="true"></i><span class="nom">${e(libelle)}</span>${valeur !== '' && valeur != null ? `<span class="val">${e(valeur)}</span>` : ''}</button>`;
+  const zones = ZONES.filter((z) => z.id !== 'verifier').map((z) => {
+    const items = elementsZone(z.id);
+    return ligne(z.id, z.nom, `data-zone="${z.id}"`, z.id === 'paiements' ? euros(somme(items)) : items.length);
+  }).join('');
+  const pages = VUES.filter(([id]) => id !== 'tableau').map(([id, l]) => ligne(id, l, `data-vue="${id}"`, nb[id])).join('');
+  $('#menu-items').innerHTML = ligne('priorites', 'Vue d’ensemble', 'data-vue="apercu"', '') + '<hr>' + zones + '<hr>' + pages;
+  $('#menu-nom').textContent = idSelection() === 'apercu' ? 'Jarvis' : (titreSelection() || 'Jarvis');
+  $('#menu-orbe').style.setProperty('--c', COULEURS[vue === 'tableau' ? (zoneOuverte || 'priorites') : vue] || '#9fd8ff');
 }
+function menuOuvrir(ouvrir) {
+  const liste = $('#menu-liste'), btn = $('#menu-btn');
+  const deja = !liste.hidden;
+  if (ouvrir === deja) return;
+  liste.hidden = !ouvrir;
+  btn.setAttribute('aria-expanded', String(ouvrir));
+  if (ouvrir && mouvementActif()) {
+    gsap.fromTo(liste, { opacity: 0, y: -8, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: 0.24, ease: 'power3.out', clearProps: 'transform,opacity' });
+    gsap.from('#menu-items .menu-item', { opacity: 0, x: -10, duration: 0.26, ease: 'power2.out', stagger: 0.022, clearProps: 'transform,opacity' });
+  }
+}
+function choisir(id) {
+  menuOuvrir(false);
+  if (id === 'apercu' || id === 'tableau') { vue = 'tableau'; zoneOuverte = null; }
+  else if (id === 'verifier' || id === 'a_verifier') { vue = 'a_verifier'; zoneOuverte = null; }
+  else if (ZONES.some((z) => z.id === id)) { vue = 'tableau'; zoneOuverte = id; }
+  else { vue = id; zoneOuverte = null; }
+  rendre();
+}
+const ouvrirTiroir = choisir;
+const fermerTiroir = () => { if (idSelection() !== 'apercu') choisir('apercu'); };
 
 function correspond(el) {
   if (!filtre) return true;
@@ -329,22 +377,6 @@ function elementsZone(id) {
   return actifs().filter(FILTRE_ZONE[id]).sort(parPriorite);
 }
 
-// Scène du cerveau : le canvas, le compteur central, puis les zones cliquables
-function sceneCerveau(nombre, niveauMax, zones) {
-  return `<div class="cerveau">
-    <div class="cerveau-calque">
-      <canvas id="reseau" data-niveau="${niveauMax}" aria-hidden="true"></canvas>
-      <button class="cerveau-centre" data-zone="priorites" aria-label="Voir les tâches à traiter en priorité">
-        <span class="reseau-chiffre" id="compteur-prio" data-valeur="${nombre}">${nombre}</span>
-        <span class="reseau-label">à traiter</span>
-        <span class="synthese-hud">${e(D.synthese)}</span>
-      </button>
-      ${zones}
-      <button class="bouton petit vue-ensemble" data-tiroir-fermer>Vue d'ensemble</button>
-    </div>
-  </div>`;
-}
-
 // Un petit réseau de neurones animé, dessiné sur canvas.
 // Les noeuds dérivent, les liens s'éclairent quand deux noeuds se rapprochent,
 // des impulsions voyagent le long des liens. Une seule instance à la fois.
@@ -354,7 +386,7 @@ let derniereImpulsion = null;
 function demarrerReseau() {
   const canvas = document.querySelector('#reseau');
   if (!canvas) return;
-  if (reseauActif) reseauActif.arreter();
+  if (reseauActif) return;
   const calque = canvas.parentElement;
   const wanted3d = window.Cerveau3D && !window.__sans3d && new URLSearchParams(location.search).get('3d') !== '0';
   if (wanted3d) {
@@ -364,20 +396,19 @@ function demarrerReseau() {
         cerveau3d = window.Cerveau3D.creer(calque, {
           eco: eco === null ? undefined : eco === '1',
           onSurvol: (id) => { zoneSurvol = id; marquerSurvol(id); },
-          onClic: (id) => { if (id) ouvrirTiroir(id); else if (zoneOuverte) fermerTiroir(); },
+          onClic: (id) => { if (id) choisir(id); else { menuOuvrir(false); fermerTiroir(); } },
           onEtiquettes: placerEtiquettes,
-          onPerdu: () => { window.__sans3d = true; cerveau3d = null; rendre(); },
+          onPerdu: () => { window.__sans3d = true; cerveau3d = null; demarrerReseau(); },
         });
         if (cerveau3d) window.Cerveau3D.courant = cerveau3d;
       } else {
-        cerveau3d.reattacher(calque);
       }
       if (cerveau3d) {
         canvas.remove();                               // le canvas 2D n'est plus utile
-        calque.closest('.cerveau').classList.add('est-3d');
+        $('#cerveau').classList.add('est-3d');
         cerveau3d.pause(false);
         pousserDonnees3D();
-        cerveau3d.focus(zoneOuverte);
+        cerveau3d.focus(regionActive());
         return;
       }
     } catch (err) { console.warn('Cerveau 3D indisponible, repli 2D', err); cerveau3d = null; }
@@ -396,7 +427,7 @@ function demarrerReseau() {
 }
 function creerReseau(canvas, niveau) {
   const ctx = canvas.getContext('2d');
-  const base = '74, 116, 166';          // neurones : bleu graphite sur fond blanc
+  const base = '140, 190, 240';         // neurones : bleu clair sur fond sombre
   const pulse = '47, 127, 216';
   const ROUGE = '255, 93, 108', ORANGE = '255, 159, 67', BLANC = '20, 70, 140';   // zone active : bleu profond
   let w = 0, h = 0, noeuds = [], impulsions = [], liens = [], raf = null, dernier = 0;
@@ -549,7 +580,6 @@ function placerEtiquettes(pos) {
     const bouton = document.querySelector(`.zone-cerveau[data-zone="${id}"]`);
     if (bouton) { bouton.style.left = bornes(p.x) + '%'; bouton.style.top = bornes(p.y) + '%'; }
   }
-  if (zoneOuverte) positionnerTiroir();
 }
 function marquerSurvol(id) {
   document.querySelectorAll('.zone-cerveau').forEach((b) => b.classList.toggle('survol', b.dataset.zone === id));
@@ -567,189 +597,44 @@ function evenements3D() {
   }, i * 260));
 }
 
-function vueTableau() {
+// Étiquettes sur le cerveau : un nom et un chiffre, sans cadre, de la couleur de la région.
+// Les éléments sont créés une fois ; ensuite on ne change que le texte (3D les repositionne à chaque image).
+function majScene() {
   const liste = actifs();
-  const prioritaires = liste.filter((x) => niveauDe(x) >= 1).sort(parPriorite);
-  const remb = parType(liste, 'remboursement');
-  const aRepondre = parType(liste, 'a_repondre');
-  const abos = parType(liste, 'abonnement');
-  const niveauMax = prioritaires.reduce((m, x) => Math.max(m, niveauDe(x)), 0);
-  const abosMois = abos.reduce((t, a) => t + (a.periodicite === 'annuel' ? (Number(a.montant) || 0) / 12 : (Number(a.montant) || 0)), 0);
-  const pct = Math.min(100, (D.budget.utilise / (parseFloat(D.budget.maximum) || 20)) * 100);
-
-  // Niveau d'alerte le plus haut de chaque zone, et compteurs affichés sur les boutons
+  const prioritaires = liste.filter((x) => niveauDe(x) >= 1);
   niveauxZones = {};
+  const conteneur = $('#etiquettes');
   for (const z of ZONES) {
-    niveauxZones[z.id] = elementsZone(z.id).reduce((m, x) => Math.max(m, niveauDe(x)), 0);
-  }
-  const zones = ZONES.filter((z) => z.id !== 'priorites').map((z) => {
     const items = elementsZone(z.id);
-    const valeur = z.id === 'paiements' ? euros(somme(items)) : items.length;
-    return `<button class="zone-cerveau niv-${niveauxZones[z.id]}" data-zone="${z.id}"
-      style="left:${z.x}%;top:${z.y}%" aria-pressed="${zoneOuverte === z.id}">
-      <i class="zone-point" aria-hidden="true"></i>
-      <span class="zone-nom">${e(z.nom)}</span><span class="zone-val">${valeur}</span></button>`;
-  }).join('');
-
-  // Menu des rubriques : il grossit sous la souris, et sélectionner une rubrique zoome sur sa zone
-  const menu = ZONES.map((z) => {
-    const items = elementsZone(z.id);
-    const valeur = z.id === 'paiements' ? euros(somme(items)) : items.length;
-    return `<button class="item-menu niv-${niveauxZones[z.id]}" data-zone="${z.id}" aria-pressed="${zoneOuverte === z.id}">
-      <span class="pastille" aria-hidden="true"></span><span class="nom">${e(z.nom)}</span><span class="val">${valeur}</span></button>`;
-  }).join('');
-
-  return `<div class="tableau-cerveau">
-    <div class="tableau-corps">
-      <nav class="menu-rubriques verre" aria-label="Rubriques">${menu}</nav>
-      ${sceneCerveau(prioritaires.length, niveauMax, zones)}
-    </div>
-    <div class="ruban verre" data-anim="ruban">
-      <div class="ruban-item"><span class="etiquette">Abonnements</span>
-        <span class="valeur">${euros(abosMois)} <small>/ mois</small></span></div>
-      <div class="ruban-item"><span class="etiquette">Remboursements attendus</span>
-        <span class="valeur">${euros(somme(remb))} <small>${remb.length} en cours</small></span></div>
-      <div class="ruban-item"><span class="etiquette">Mails à répondre</span>
-        <span class="valeur">${aRepondre.length} <small>en attente</small></span></div>
-      <div class="ruban-item"><span class="etiquette">Budget IA ce mois</span>
-        <span class="valeur">${euros(D.budget.utilise)} <small>/ ${e(D.budget.maximum)} €</small></span>
-        <div class="jauge"><span style="width:${pct}%"></span></div></div>
-    </div>
-  </div>`;
-}
-
-// ----- Panneau de détail d'une zone du cerveau ----------------------------
-function ouvrirTiroir(id) {
-  if (!id || !D) return;
-  const tiroir = $('#tiroir');
-  zoneOuverte = id;
-  tiroir.hidden = false;
-  rendreTiroir(true);
-  majZones();
-  positionnerTiroir(true);
-  appliquerCamera(true);
-}
-function fermerTiroir() {
-  if (zoneOuverte === null && $('#tiroir').hidden) return;
-  zoneOuverte = null;
-  dernierTiroir = '';
-  $('#tiroir').hidden = true;
-  $('#liaison').toggleAttribute('hidden', true);   // SVG : la propriété hidden n'existe pas, on passe par l'attribut
-  majZones();
-  appliquerCamera(true);
-}
-
-// Le panneau se place du côté opposé à la zone, et un trait part de la zone jusqu'à lui.
-// Sur petit écran, le panneau reste en bas de l'écran (CSS) et le trait est masqué.
-function positionnerTiroir(animer = false) {
-  const tiroir = $('#tiroir'), liaison = $('#liaison');
-  const bouton = zoneOuverte && document.querySelector(`.zone-cerveau[data-zone="${zoneOuverte}"]`);
-  const scene = document.querySelector('.cerveau');
-  if (tiroir.hidden || !bouton || !scene || window.innerWidth <= 900) {
-    liaison.toggleAttribute('hidden', true);
-    tiroir.style.left = ''; tiroir.style.top = ''; tiroir.style.width = '';
-    return;
-  }
-  const s = scene.getBoundingClientRect();
-  const b = bouton.getBoundingClientRect();
-  const cy = b.top + b.height / 2;
-  const largeur = Math.min(360, s.width * 0.38);
-  tiroir.style.width = largeur + 'px';
-  const hauteur = tiroir.offsetHeight;
-  // Le panneau va du côté où il reste le plus de place entre le bord du cerveau et la zone
-  const espaceDroite = (s.right - 12 - largeur) - b.right;
-  const espaceGauche = b.left - (s.left + 12 + largeur);
-  const gauche = espaceDroite >= espaceGauche;                  // true : panneau à droite de la zone
-  const x = gauche ? s.right - largeur - 12 : s.left + 12;
-  const y = Math.min(Math.max(cy - hauteur / 2, s.top + 12), s.bottom - hauteur - 12);
-  tiroir.style.left = x + 'px';
-  tiroir.style.top = y + 'px';
-
-  // Trait : part du bord de la zone, arrive au bord du panneau
-  const sx = gauche ? b.right : b.left;
-  const sy = cy;
-  const ex = gauche ? x : x + largeur;
-  const ey = Math.min(Math.max(cy, y + 28), y + hauteur - 28);
-  const dir = gauche ? 1 : -1;
-  const k = Math.abs(ex - sx) * 0.5;                    // points de contrôle sur l'axe : pas de boucle
-  const d = `M ${sx} ${sy} C ${sx + dir * k} ${sy}, ${ex - dir * k} ${ey}, ${ex} ${ey}`;
-  liaison.setAttribute('viewBox', `0 0 ${window.innerWidth} ${window.innerHeight}`);
-  liaison.toggleAttribute('hidden', false);
-  const trait = $('#liaison-trait'), flux = $('#liaison-flux'), point = $('#liaison-point');
-  trait.setAttribute('d', d);
-  flux.setAttribute('d', d);
-  point.setAttribute('cx', sx); point.setAttribute('cy', sy);
-  if (animer && mouvementActif()) {
-    const longueur = trait.getTotalLength();
-    gsap.fromTo(tiroir, { opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.32, ease: 'power3.out', clearProps: 'transform,opacity' });
-    gsap.fromTo(trait, { strokeDasharray: longueur, strokeDashoffset: longueur }, { strokeDashoffset: 0, duration: 0.5, ease: 'power2.out', clearProps: 'strokeDasharray' });
-    gsap.fromTo(point, { attr: { r: 0 } }, { attr: { r: 3.5 }, duration: 0.3, delay: 0.3, ease: 'back.out(2)' });
-    gsap.from('#tiroir-corps .item-hud', { opacity: 0, y: 8, duration: 0.3, ease: 'power2.out', stagger: 0.035, delay: 0.12, clearProps: 'transform' });
-  }
-}
-window.addEventListener('resize', () => { if (zoneOuverte) positionnerTiroir(); });
-
-// Zoom caméra : le calque (canvas + zones) se rapproche de la zone choisie, la zone reste fixe à l'écran
-function appliquerCamera(animer = false) {
-  const calque = document.querySelector('.cerveau-calque');
-  if (!calque) return;
-  if (cerveau3d && calque.closest('.cerveau')?.classList.contains('est-3d')) {   // la caméra 3D s'approche de la région
-    cerveau3d.focus(zoneOuverte);
-    calque.style.setProperty('--inv', '1');
-    return;
-  }
-  const zone = ZONES.find((z) => z.id === zoneOuverte);
-  const cible = !zone ? 1 : zone.id === 'priorites' ? 1.35 : 1.9;
-  const origine = () => { calque.style.transformOrigin = `${zone.x}% ${zone.y}%`; };
-  const majInverse = () => calque.style.setProperty('--inv', String(1 / (gsap.getProperty(calque, 'scale') || 1)));
-  if (zone) origine();
-  if (animer && mouvementActif()) {
-    gsap.to(calque, {
-      scale: cible, duration: 0.75, ease: 'power3.inOut', overwrite: 'auto', onUpdate: majInverse,
-      onComplete: () => { if (zone) origine(); else calque.style.transformOrigin = '50% 50%'; positionnerTiroir(); },
-    });
-  } else {
-    gsap.set(calque, { scale: cible });
-    if (!zone) calque.style.transformOrigin = '50% 50%';
-    majInverse();
-  }
-}
-
-// Menu des rubriques : l'élément sous la souris grossit, ses voisins suivent en s'atténuant
-let menuSurvole = false;
-document.addEventListener('pointermove', (ev) => {
-  const menu = ev.target.closest?.('.menu-rubriques');
-  if (!menu && !menuSurvole) return;
-  menuSurvole = Boolean(menu);
-  if (reduireMouvement) return;
-  document.querySelectorAll('.menu-rubriques .item-menu').forEach((it) => {
-    let s = 1;
-    if (menu) {
-      const r = it.getBoundingClientRect();
-      const d = (ev.clientY - (r.top + r.height / 2)) / 64;
-      s = 1 + 0.18 * Math.exp(-d * d);
+    niveauxZones[z.id] = items.reduce((m, x) => Math.max(m, niveauDe(x)), 0);
+    if (z.id === 'priorites') continue;
+    let b = conteneur.querySelector(`[data-zone="${z.id}"]`);
+    if (!b) {
+      b = document.createElement('button');
+      b.dataset.zone = z.id;
+      b.style.left = z.x + '%'; b.style.top = z.y + '%';
+      b.style.setProperty('--c', COULEURS[z.id]);
+      b.innerHTML = '<i class="zone-point" aria-hidden="true"></i><span class="zone-nom"></span><span class="zone-val"></span>';
+      conteneur.appendChild(b);
     }
-    gsap.to(it, { scale: s, duration: 0.2, ease: 'power2.out', overwrite: 'auto' });
-  });
-});
-function rendreTiroir(forcer = false) {
-  if (!zoneOuverte || !D || $('#tiroir').hidden) return;
-  const zone = ZONES.find((z) => z.id === zoneOuverte);
-  const items = elementsZone(zoneOuverte);
-  const corps = items.length ? items.map(ROW_ZONE[zoneOuverte]).join('') : videHud('Rien à afficher pour le moment.');
-  const kicker = `${items.length} élément${items.length > 1 ? 's' : ''}`;
-  const signature = kicker + corps;
-  if (!forcer && signature === dernierTiroir) return;   // pas de réécriture si rien n'a changé
-  dernierTiroir = signature;
-  $('#tiroir-kicker').textContent = kicker;
-  $('#tiroir-titre').textContent = zone.nom;
-  $('#tiroir-corps').innerHTML = corps;
+    b.className = `zone-cerveau niv-${niveauxZones[z.id]}`;
+    b.querySelector('.zone-nom').textContent = z.nom;
+    b.querySelector('.zone-val').textContent = z.id === 'paiements' ? euros(somme(items)) : items.length;
+    b.setAttribute('aria-pressed', String(regionActive() === z.id));
+  }
+  const c = $('#compteur-prio');
+  c.textContent = prioritaires.length;
+  $('#synthese').textContent = D.synthese || '';
+  const budget = D.budget || {};
+  $('#budget-ia').textContent = `Budget IA ${euros(budget.utilise || 0)} / ${budget.maximum ?? 20} €`;
+  $('#cerveau').classList.toggle('focus', Boolean(regionActive()));
+  pousserDonnees3D();
 }
-function majZones() {
-  document.querySelectorAll('.zone-cerveau').forEach((b) => {
-    b.setAttribute('aria-pressed', String(b.dataset.zone === zoneOuverte));
-  });
-  document.querySelector('.cerveau')?.classList.toggle('focus', Boolean(zoneOuverte));
+
+// Contenu du volet quand on choisit une zone : la liste de ses éléments
+function vueZone(id) {
+  const items = elementsZone(id);
+  return `<div class="liste-hud">${items.length ? items.map(ROW_ZONE[id]).join('') : videHud('Rien à afficher pour le moment.')}</div>`;
 }
 
 // ----- Autres vues -------------------------------------------------------
@@ -1194,18 +1079,12 @@ document.addEventListener('pointerout', (ev) => {
 
 // ----- Clics ---------------------------------------------------------------
 document.addEventListener('click', async (ev) => {
-  const cible = ev.target.closest('[data-vue],[data-jour],[data-cal],[data-modal],[data-act],[data-fermer],[data-mode],[data-zone],[data-tiroir-fermer]');
+  const cible = ev.target.closest('[data-vue]:not(body),[data-jour],[data-cal],[data-modal],[data-act],[data-fermer],[data-mode],[data-zone],[data-tiroir-fermer]');
   if (!cible) return;
   const d = cible.dataset;
-  if (d.zone) return ouvrirTiroir(d.zone);
+  if (d.zone) return choisir(d.zone);
   if (d.tiroirFermer !== undefined) return fermerTiroir();
-  if (d.vue) {
-    vue = d.vue;
-    rendre();
-    changementDeVue();
-    window.scrollTo(0, 0);
-    return;
-  }
+  if (d.vue) return choisir(d.vue);
   if (d.jour) { jourChoisi = d.jour; rendre(); return; }
   if (d.cal !== undefined) {
     const n = Number(d.cal);
@@ -1222,6 +1101,8 @@ document.addEventListener('click', async (ev) => {
 
 $('#fenetre-fermer').addEventListener('click', fermerFenetre);
 $('#fond-fenetre').addEventListener('click', (ev) => { if (ev.target.id === 'fond-fenetre') fermerFenetre(); });
+$('#menu-btn').addEventListener('click', () => menuOuvrir($('#menu-liste').hidden));
+document.addEventListener('pointerdown', (ev) => { if (!ev.target.closest('#menu')) menuOuvrir(false); });
 $('#btn-actualiser').addEventListener('click', () => faire('actualiser'));
 $('#btn-ajout').addEventListener('click', () => ouvrirModal('ajout'));
 $('#btn-quitter-demo').addEventListener('click', () => changerMode(false));
@@ -1238,7 +1119,7 @@ $('#btn-alertes').addEventListener('click', async () => {
 });
 $('#recherche').addEventListener('input', (ev) => { filtre = ev.target.value; rendre(); });
 document.addEventListener('keydown', (ev) => {
-  if (ev.key === 'Escape') { fermerFenetre(); fermerTiroir(); }
+  if (ev.key === 'Escape') { fermerFenetre(); if (!$('#menu-liste').hidden) menuOuvrir(false); else fermerTiroir(); }
   if (ev.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
     ev.preventDefault();
     $('#recherche').focus();
@@ -1277,7 +1158,7 @@ document.addEventListener('DOMContentLoaded', () => {
 window.jarvis = {
   faire,
   charger,
-  naviguer(v) { vue = v; rendre(); changementDeVue(); },
+  naviguer(v) { choisir(v); },
   rechercher(t) { filtre = t; $('#recherche').value = t; rendre(); },
   toast,
   donnees: () => D,

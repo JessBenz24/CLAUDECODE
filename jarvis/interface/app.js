@@ -216,7 +216,7 @@ function rendreNavigation() {
   const zoneLigne = (id) => {
     const z = ZONES.find((x) => x.id === id);
     const items = elementsZone(id);
-    return ligne(id, z.nom, `data-zone="${id}"`, id === 'paiements' ? euros(somme(items)) : items.length);
+    return ligne(id, z.nom, `data-zone="${id}"`, items.length);
   };
   const pageLigne = (id) => ligne(id, (VUES.find((v) => v[0] === id) || [])[1], `data-vue="${id}"`, nb[id]);
   const groupe = (cle, titre, ids) => {
@@ -632,7 +632,7 @@ function majScene() {
     }
     b.className = `zone-cerveau niv-${niveauxZones[z.id]}`;
     b.querySelector('.zone-nom').textContent = z.nom;
-    b.querySelector('.zone-val').textContent = z.id === 'paiements' ? euros(somme(items)) : items.length;
+    b.querySelector('.zone-val').textContent = items.length;
     b.setAttribute('aria-pressed', String(regionActive() === z.id));
   }
   const c = $('#compteur-prio');

@@ -8,7 +8,7 @@ RACINE = Path(os.environ.get("JARVIS_RACINE") or Path(__file__).resolve().parent
 # Dossier du dépôt git (là où vit .claude/skills). Par défaut : le dossier parent de jarvis/.
 DEPOT = Path(os.environ.get("JARVIS_DEPOT") or RACINE.parent)
 DONNEES = RACINE / "donnees"
-INTERFACE = RACINE / "interface"
+INTERFACE = Path(__file__).resolve().parent.parent / "interface"
 
 DEFAUTS = {
     "MICROSOFT_CLIENT_ID": "",

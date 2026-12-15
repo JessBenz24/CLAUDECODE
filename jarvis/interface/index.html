@@ -22,7 +22,6 @@
     <div class="marque"><span class="orbe-mini" aria-hidden="true"></span><span>JARVIS</span>
       <span class="sous-titre">Surveillance de boîte mail</span></div>
     <nav class="onglets onglets-haut" id="onglets-haut" aria-label="Rubriques"></nav>
-    <a class="bouton" href="/cerveau.html">Vue cerveau</a>
     <div class="actions-entete">
       <input id="recherche" class="recherche" type="search" placeholder="Rechercher  ( / )" aria-label="Rechercher">
       <button class="bouton-icone" id="btn-ajout" title="Ajouter un élément" aria-label="Ajouter">+</button>
@@ -34,6 +33,8 @@
   <div class="statut" id="statut"></div>
   <div class="bandeau" id="bandeau-demo" hidden>
     <span>Mode démonstration : données fictives.</span>
+    <span class="actions-demo"><button class="bouton petit" id="btn-simuler">Simuler un mail</button>
+      <button class="bouton petit" id="btn-simuler-urgence">Simuler une urgence</button></span>
     <button class="bouton petit" id="btn-quitter-demo">Passer en mode réel</button>
   </div>
 
@@ -71,6 +72,7 @@
   <div class="toast" id="toast" role="status"></div>
 
   <script src="/vendor/gsap.min.js"></script>
+  <script src="/vendor/cerveau3d.js"></script>
   <script src="/app.js"></script>
   <script src="/jarvis-voix.js"></script>
 </body>

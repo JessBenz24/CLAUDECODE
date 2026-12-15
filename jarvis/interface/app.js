@@ -7,12 +7,15 @@ const TYPES = {
   abonnement: { label: 'Abonnement' },
   rendez_vous: { label: 'Rendez-vous' },
   colis: { label: 'Colis' },
+  commande: { label: 'Commande' },
+  retour: { label: 'Retour' },
+  demarche: { label: 'Démarche' },
   a_repondre: { label: 'À répondre' },
   information: { label: 'Information' },
 };
 const VUES = [
-  ['tableau', 'Tableau'], ['calendrier', 'Calendrier'], ['statistiques', 'Statistiques'],
-  ['newsletters', 'Newsletters'], ['termine', 'Terminé'],
+  ['tableau', 'Tableau'], ['en_cours', 'En cours'], ['a_verifier', 'À vérifier'], ['calendrier', 'Calendrier'],
+  ['statistiques', 'Statistiques'], ['newsletters', 'Newsletters'], ['termine', 'Terminé'], ['evolution', 'Évolution'],
 ];
 const NIVEAU_LIBELLE = ['Normal', 'Surveiller', 'Important', 'Critique'];
 const STATUT_COLIS = {
@@ -124,7 +127,7 @@ function animerHistogramme() {
 function demarrageTableau() {
   if (bootFait || !mouvementActif()) return;
   bootFait = true;
-  gsap.fromTo('#reseau', { opacity: 0 }, { opacity: 1, duration: 0.9, ease: 'power2.out' });
+  gsap.fromTo('#cerveau3d, #reseau', { opacity: 0 }, { opacity: 1, duration: 0.9, ease: 'power2.out' });
   gsap.fromTo('.zone-cerveau', { opacity: 0, scale: 0.92 }, { opacity: 1, scale: 1, duration: 0.5, ease: 'power2.out', stagger: 0.07, delay: 0.25, clearProps: 'transform' });
   const compteur = $('#compteur-prio');
   if (compteur) {
@@ -163,8 +166,8 @@ function rendre() {
   if (config) {
     html = ecranConfig();
   } else {
-    const vues = { tableau: vueTableau, calendrier: vueCalendrier, statistiques: vueStats,
-      newsletters: vueNewsletters, termine: vueTermine };
+    const vues = { tableau: vueTableau, en_cours: vueEnCours, a_verifier: vueVerifier, calendrier: vueCalendrier,
+      statistiques: vueStats, newsletters: vueNewsletters, termine: vueTermine, evolution: vueEvolution };
     html = (vues[vue] || vueTableau)();
   }
   if (html !== dernierHtml) {       // rien n'a changé : pas de réécriture, pas de saut visuel
@@ -175,13 +178,17 @@ function rendre() {
     if (!config && vue === 'statistiques') animerHistogramme();
     if (!config && vue === 'tableau') { demarrerReseau(); demarrageTableau(); appliquerCamera(false); }
   }
-  if (config || vue !== 'tableau') fermerTiroir();
+  if (config || vue !== 'tableau') { fermerTiroir(); if (cerveau3d) cerveau3d.pause(true); }
   else { rendreTiroir(); positionnerTiroir(); }
+  evenements3D();
 }
 
 function rendreNavigation() {
+  const nbVerif = (D.a_verifier?.propositions || []).length + (D.a_verifier?.envoi_en_attente ? 1 : 0);
+  const nbEvol = (D.evolution?.propositions || []).filter((x) => x.statut === 'a_valider').length;
+  const badge = { a_verifier: nbVerif, evolution: nbEvol };
   const boutons = VUES.map(([id, libelle]) =>
-    `<button class="onglet" data-vue="${id}" ${vue === id ? 'aria-current="page"' : ''}>${libelle}</button>`).join('');
+    `<button class="onglet" data-vue="${id}" ${vue === id ? 'aria-current="page"' : ''}>${libelle}${badge[id] ? `<span class="badge-nb" aria-label="${badge[id]} en attente">${badge[id]}</span>` : ''}</button>`).join('');
   $('#onglets-haut').innerHTML = boutons;
   $('#barre-bas').innerHTML = boutons;
 }
@@ -291,16 +298,19 @@ const ZONES = [
   { id: 'rdv', nom: 'Rendez-vous', x: 84, y: 44 },
   { id: 'infos', nom: 'Infos importantes', x: 50, y: 13 },
   { id: 'colis', nom: 'Colis', x: 50, y: 87 },
+  { id: 'verifier', nom: 'À vérifier', x: 70, y: 80 },
 ];
 const FILTRE_ZONE = {
   priorites: (x) => niveauDe(x) >= 1,
   paiements: (x) => x.type === 'paiement',
   rdv: (x) => x.type === 'rendez_vous',
-  infos: (x) => x.type === 'information',
-  colis: (x) => x.type === 'colis',
+  infos: (x) => x.type === 'information' || x.type === 'demarche',
+  colis: (x) => ['colis', 'commande', 'retour'].includes(x.type),
+  verifier: () => false,           // alimentée par les propositions (voir elementsZone)
 };
 const ROW_ZONE = {
   priorites: lignePriorite, paiements: lignePaiement, rdv: ligneRdv, infos: ligneInfo, colis: ligneColis,
+  verifier: ligneProposition,
 };
 let zoneOuverte = null;    // zone dont le détail est affiché dans le panneau
 let zoneSurvol = null;     // zone survolée (canvas ou bouton)
@@ -315,6 +325,7 @@ function zoneAt(nx, ny) {
   return 'colis';
 }
 function elementsZone(id) {
+  if (id === 'verifier') return (D.a_verifier?.propositions || []).map((p) => ({ ...p, statut: 'actif', niveau: 1 }));
   return actifs().filter(FILTRE_ZONE[id]).sort(parPriorite);
 }
 
@@ -329,6 +340,7 @@ function sceneCerveau(nombre, niveauMax, zones) {
         <span class="synthese-hud">${e(D.synthese)}</span>
       </button>
       ${zones}
+      <button class="bouton petit vue-ensemble" data-tiroir-fermer>Vue d'ensemble</button>
     </div>
   </div>`;
 }
@@ -337,10 +349,39 @@ function sceneCerveau(nombre, niveauMax, zones) {
 // Les noeuds dérivent, les liens s'éclairent quand deux noeuds se rapprochent,
 // des impulsions voyagent le long des liens. Une seule instance à la fois.
 let reseauActif = null;
+let cerveau3d = null;        // le cerveau WebGL : créé une fois, déplacé d'un rendu à l'autre
+let derniereImpulsion = null;
 function demarrerReseau() {
   const canvas = document.querySelector('#reseau');
   if (!canvas) return;
   if (reseauActif) reseauActif.arreter();
+  const calque = canvas.parentElement;
+  const wanted3d = window.Cerveau3D && !window.__sans3d && new URLSearchParams(location.search).get('3d') !== '0';
+  if (wanted3d) {
+    try {
+      const eco = new URLSearchParams(location.search).get('eco');
+      if (!cerveau3d) {
+        cerveau3d = window.Cerveau3D.creer(calque, {
+          eco: eco === null ? undefined : eco === '1',
+          onSurvol: (id) => { zoneSurvol = id; marquerSurvol(id); },
+          onClic: (id) => { if (id) ouvrirTiroir(id); else if (zoneOuverte) fermerTiroir(); },
+          onEtiquettes: placerEtiquettes,
+          onPerdu: () => { window.__sans3d = true; cerveau3d = null; rendre(); },
+        });
+        if (cerveau3d) window.Cerveau3D.courant = cerveau3d;
+      } else {
+        cerveau3d.reattacher(calque);
+      }
+      if (cerveau3d) {
+        canvas.remove();                               // le canvas 2D n'est plus utile
+        calque.closest('.cerveau').classList.add('est-3d');
+        cerveau3d.pause(false);
+        pousserDonnees3D();
+        cerveau3d.focus(zoneOuverte);
+        return;
+      }
+    } catch (err) { console.warn('Cerveau 3D indisponible, repli 2D', err); cerveau3d = null; }
+  }
   reseauActif = creerReseau(canvas, Number(canvas.dataset.niveau) || 0);
   const position = (ev) => {
     const r = canvas.getBoundingClientRect();
@@ -485,6 +526,47 @@ function creerReseau(canvas, niveau) {
   return { canvas, arreter };
 }
 
+// ----- Cerveau 3D : données, étiquettes, impulsions --------------------------------
+function pousserDonnees3D() {
+  if (!cerveau3d || !D) return;
+  const zones = {};
+  for (const z of ZONES) {
+    const items = elementsZone(z.id);
+    zones[z.id] = {
+      niveau: items.reduce((m, x) => Math.max(m, niveauDe(x)), 0), nombre: items.length,
+      items: z.id === 'priorites' ? [] : items.slice(0, 14).map((x) => ({ id: x.id, niveau: z.id === 'verifier' ? 1 : niveauDe(x),
+        poids: 0.35 + 0.2 * niveauDe(x) + (x.montant ? 0.1 : 0) })),
+    };
+  }
+  zones.priorites.niveau = niveauxZones.priorites || 0;
+  const formation = (D.evolution?.propositions || []).filter((x) => ['proposee', 'a_valider'].includes(x.statut)).length;
+  cerveau3d.majDonnees(zones, formation);
+}
+function placerEtiquettes(pos) {
+  const bornes = (v) => Math.min(92, Math.max(8, v * 100));
+  for (const [id, p] of Object.entries(pos)) {
+    if (id === 'priorites') continue;
+    const bouton = document.querySelector(`.zone-cerveau[data-zone="${id}"]`);
+    if (bouton) { bouton.style.left = bornes(p.x) + '%'; bouton.style.top = bornes(p.y) + '%'; }
+  }
+  if (zoneOuverte) positionnerTiroir();
+}
+function marquerSurvol(id) {
+  document.querySelectorAll('.zone-cerveau').forEach((b) => b.classList.toggle('survol', b.dataset.zone === id));
+  document.querySelector('.cerveau canvas')?.classList.toggle('pointe', Boolean(id));
+}
+// Un nouvel événement (mail reçu, proposition…) fait partir une impulsion du centre vers sa région
+function evenements3D() {
+  if (!D || !D.evenements) return;
+  const maxId = D.evenements.reduce((m, x) => Math.max(m, x.id), 0);
+  if (derniereImpulsion === null) { derniereImpulsion = maxId; return; }     // première lecture : rien à rejouer
+  const nouveaux = D.evenements.filter((x) => x.id > derniereImpulsion).sort((a, b) => a.id - b.id);
+  derniereImpulsion = Math.max(derniereImpulsion, maxId);
+  nouveaux.slice(-6).forEach((ev, i) => setTimeout(() => {
+    cerveau3d?.impulsion(ev.zone === 'evolution' ? 'verifier' : ev.zone, ev.niveau);
+  }, i * 260));
+}
+
 function vueTableau() {
   const liste = actifs();
   const prioritaires = liste.filter((x) => niveauDe(x) >= 1).sort(parPriorite);
@@ -611,6 +693,11 @@ window.addEventListener('resize', () => { if (zoneOuverte) positionnerTiroir(); 
 function appliquerCamera(animer = false) {
   const calque = document.querySelector('.cerveau-calque');
   if (!calque) return;
+  if (cerveau3d && calque.closest('.cerveau')?.classList.contains('est-3d')) {   // la caméra 3D s'approche de la région
+    cerveau3d.focus(zoneOuverte);
+    calque.style.setProperty('--inv', '1');
+    return;
+  }
   const zone = ZONES.find((z) => z.id === zoneOuverte);
   const cible = !zone ? 1 : zone.id === 'priorites' ? 1.35 : 1.9;
   const origine = () => { calque.style.transformOrigin = `${zone.x}% ${zone.y}%`; };
@@ -863,6 +950,115 @@ function vueTermine() {
     ${finis.length ? `<div class="grille">${finis.map(carte).join('')}</div>` : '<p class="vide">Rien de terminé pour le moment.</p>'}`;
 }
 
+
+// ----- v4 : En cours, À vérifier, Évolution ------------------------------------------------
+const GENRE_PROPOSITION = { classer: 'Classement', agenda: 'Agenda' };
+const SENSIBLE = { confidentiel: 'Confidentiel', emploi: 'Recherche d’emploi' };
+const STATUT_EVOLUTION = {
+  proposee: 'Proposée', a_valider: 'À valider', bloquee: 'Bloquée par l’audit', echec_essai: 'Échec de l’essai',
+  echec_tests: 'Échec des tests', installee: 'Installée', annulee: 'Annulée', refusee: 'Refusée',
+};
+const RISQUE = { faible: 'Risque faible', moyen: 'Risque moyen', eleve: 'Risque élevé', bloquant: 'Risque bloquant' };
+const depuis = (j) => (j === null || j === undefined ? '' : j === 0 ? 'depuis aujourd’hui' : `depuis ${j} j`);
+const quand = (t) => (t ? `${dateCourte(t)} ${heure(t)}`.trim() : '');
+
+function ligneProposition(p) {
+  return ligne(p, {
+    titre: p.titre,
+    sous: `<span class="tag niv-1">${e(GENRE_PROPOSITION[p.genre] || 'Proposition')}</span> ${p.sensible ? `<span class="tag">${e(SENSIBLE[p.sensible] || p.sensible)}</span> ` : ''}${e(p.detail || '')}`,
+    actions: bouton('verifier_valider', p.id, 'Valider', true) + bouton('verifier_refuser', p.id, 'Refuser'),
+  });
+}
+
+function vueEnCours() {
+  const liste = (D.en_cours || []).filter((x) => correspond({ titre: x.titre, expediteur: x.type }));
+  const lignes = liste.map((x) => ligne({ id: 'ec' + x.genre + x.id, niveau: x.niveau, statut: 'actif' }, {
+    titre: x.titre,
+    sous: `<span class="tag">${e(x.type === 'a_verifier' ? 'À vérifier' : (TYPES[x.type]?.label || x.type))}</span> <b>Prochaine étape :</b> ${e(x.etape)}`,
+    droite: `<span class="item-sous">${e(depuis(x.depuis_jours))}</span>`,
+    actions: x.lien ? `<a class="btn-hud" href="${e(x.lien)}" target="_blank" rel="noopener">Ouvrir</a>` : '',
+  })).join('');
+  return `<h1 class="salut">Ce que j’ai en cours</h1>
+    <p class="synthese">Colis, commandes, retours, remboursements, démarches en attente et dossiers à vérifier, du plus ancien au plus récent.</p>
+    <div class="liste-hud pleine">${lignes || videHud('Rien en cours pour le moment.')}</div>`;
+}
+
+function vueVerifier() {
+  const A = D.a_verifier;
+  const attente = A.propositions.map(ligneProposition).join('');
+  const classements = A.classements.map((c) => ligne({ id: 'cl' + c.id, niveau: 0, statut: c.annule_le ? 'fait' : 'actif' }, {
+    titre: `${c.sujet || 'Mail'} → Jarvis/${c.dossier}`,
+    sous: `${e(c.expediteur)} · ${e(quand(c.cree_le))}${c.annule_le ? ' · annulé' : ''}`,
+    actions: c.annule_le ? '' : bouton('annuler_classement', c.id, 'Annuler'),
+  })).join('');
+  const agenda = A.agenda.map((a) => ligne({ id: 'ag' + a.id, niveau: 0, statut: a.annule_le ? 'fait' : 'actif' }, {
+    titre: `Agenda : ${a.titre}`,
+    sous: `${e(quand(a.debut))}${a.note ? ' · ' + e(a.note) : ''}${a.annule_le ? ' · annulé' : ''}`,
+    actions: a.annule_le ? '' : bouton('annuler_agenda', a.id, 'Annuler'),
+  })).join('');
+  const attenteEnvoi = A.envoi_en_attente;
+  const carteEnvoi = attenteEnvoi ? `<div class="cadre bloc-envoi">
+      <div class="hud-titre">Mail prêt, en attente de votre « oui »</div>
+      <p><b>À :</b> ${e(attenteEnvoi.nom)} &lt;${e(attenteEnvoi.destinataire)}&gt;<br><b>Objet :</b> ${e(attenteEnvoi.objet)}</p>
+      <pre class="texte-mail">${e(attenteEnvoi.corps)}</pre>
+      ${attenteEnvoi.sensible ? '<p class="petit-texte">Sujet sensible : relisez bien le texte complet avant d’envoyer.</p>' : ''}
+      <div class="item-actions">${bouton('envoi_confirmer', attenteEnvoi.id, 'Envoyer', true)}${bouton('envoi_refuser', attenteEnvoi.id, 'Ne pas envoyer')}</div></div>` : '';
+  return `<h1 class="salut">À vérifier</h1>
+    <p class="synthese">Banque, impôts, France Travail, État et recherche d’emploi : Jarvis propose, vous validez. Rien n’est fait sans votre accord.</p>
+    <div class="liste-hud pleine">${attente || videHud('Rien à vérifier pour le moment.')}</div>
+    ${titreHud('Envoyer un mail', '')}
+    ${carteEnvoi}
+    <form class="cadre formulaire-envoi" data-form="envoi">
+      <p class="petit-texte">Jarvis rédige, relit le mail à voix haute, puis demande « Je l’envoie ? ». Il n’envoie qu’après un « oui » explicite.</p>
+      <div class="champ"><label for="e-dest">Destinataire (nom d’une personne qui vous a déjà écrit, ou adresse)</label><input id="e-dest" name="destinataire" required></div>
+      <div class="champ"><label for="e-msg">Ce que je dois dire</label><textarea id="e-msg" name="message" required placeholder="Ex. : je viens samedi"></textarea></div>
+      <button class="bouton principal" type="submit">Préparer le mail</button>
+    </form>
+    ${titreHud('Fait automatiquement (annulable)', classements ? '' : '')}
+    <div class="liste-hud pleine">${classements + agenda || videHud('Rien de classé ni ajouté pour le moment.')}</div>`;
+}
+
+function vueEvolution() {
+  const E = D.evolution;
+  const etapes = (ev) => `<ol class="etapes-evo" aria-label="Étapes">${ev.etapes.map((n, i) =>
+    `<li class="${i + 1 < ev.etape ? 'fait' : i + 1 === ev.etape ? 'en-cours' : ''}">${e(n)}</li>`).join('')}</ol>`;
+  const boutonsEvo = (ev) => {
+    const b = (sous, libelle, principal) => `<button class="btn-hud ${principal ? 'principal' : ''}" data-act="evolution" data-sous="${sous}" data-id="${ev.id}">${libelle}</button>`;
+    if (ev.statut === 'proposee') return b('preparer', 'Auditer et essayer', true) + b('refuser', 'Refuser');
+    if (ev.statut === 'a_valider') return b('valider', 'Valider et installer', true) + b('refuser', 'Refuser');
+    if (ev.statut === 'installee') return b('annuler', 'Revenir en arrière');
+    return '';
+  };
+  const carteEvo = (ev) => `<article class="cadre carte-evo ${ev.statut}">
+      <div class="entete-evo"><h3>${e(ev.nom)}</h3><span class="tag ${ev.risque === 'eleve' || ev.risque === 'bloquant' ? 'niv-3' : ev.risque === 'moyen' ? 'niv-1' : ''}">${e(RISQUE[ev.risque] || 'Pas encore audité')}</span>
+        <span class="tag">${e(STATUT_EVOLUTION[ev.statut] || ev.statut)}</span></div>
+      ${ev.resume3.map((l) => `<p class="item-sous">${e(l)}</p>`).join('')}
+      ${ev.note ? `<p class="petit-texte">${e(ev.note)}</p>` : ''}
+      ${etapes(ev)}
+      <div class="item-actions">${boutonsEvo(ev)}</div></article>`;
+  const actives = E.propositions.filter((x) => ['proposee', 'a_valider', 'bloquee', 'echec_essai', 'echec_tests'].includes(x.statut));
+  const histo = E.propositions.filter((x) => ['installee', 'annulee', 'refusee'].includes(x.statut));
+  const journal = E.journal.map((j) => `<div class="cadre journal-evo"><div class="item-sous">${e(j.semaine)}</div>
+      <p>${e(j.texte).replace(/\n/g, '<br>')}</p></div>`).join('');
+  const fiches = E.fiches.map((f) => ligne({ id: 'fi' + f.id, niveau: 0, statut: 'actif' }, {
+    titre: f.titre,
+    sous: `<span class="tag">Source ${f.rang} sur 4 : ${e(f.source)}</span> ${e(f.interet || '')}<br><span class="petit-texte">${f.popularite ? f.popularite + ' étoiles · ' : ''}mis à jour ${e(dateCourte(f.maj) || 'inconnu')} · Risques : ${e(f.risques || 'aucun signal')}</span>`,
+    actions: `<button class="btn-hud principal" data-act="evolution" data-sous="proposer_fiche" data-fiche="${f.id}">Proposer l’installation</button>`
+      + (f.url && f.origine !== 'demo' ? `<a class="btn-hud" href="${e(f.url)}" target="_blank" rel="noopener">Voir</a>` : ''),
+  })).join('');
+  return `<h1 class="salut">Évolution</h1>
+    <p class="synthese">Jarvis apprend et veille tout seul. Rien n’est installé ni modifié sans votre validation, et tout peut être annulé.</p>
+    ${titreHud('Propositions', actives.length)}
+    <div class="grille-evo">${actives.map(carteEvo).join('') || '<p class="vide-hud">Aucune proposition en attente.</p>'}</div>
+    ${titreHud('Journal d’apprentissage', '')}
+    <div class="grille-evo">${journal || '<p class="vide-hud">Le premier journal sera écrit cette semaine.</p>'}</div>
+    ${titreHud('Veille', E.fiches.length)}
+    <div class="item-actions"><button class="btn-hud" data-act="evolution" data-sous="veille">Lancer la veille maintenant</button>
+      <span class="petit-texte">${E.derniere_veille ? 'Dernière veille : ' + e(quand(E.derniere_veille)) + ' · ' : ''}par défaut le dimanche à 10 h</span></div>
+    <div class="liste-hud pleine">${fiches || videHud('Aucune découverte pour le moment.')}</div>
+    ${histo.length ? titreHud('Historique des versions', histo.length) + `<div class="grille-evo">${histo.map(carteEvo).join('')}</div>` : ''}`;
+}
+
 // ----- Configuration (première connexion) -------------------------------
 function ecranConfig() {
   const c = D.config;
@@ -983,16 +1179,17 @@ document.addEventListener('submit', async (ev) => {
   if (type === 'ajout') await faire('ajouter', donnees);
   if (type === 'corriger') await faire('corriger', { id: form.dataset.id, nouveau_type: donnees.nouveau_type });
   if (type === 'brouillon') await faire('brouillon', { id: form.dataset.id, consigne: donnees.consigne });
+  if (type === 'envoi') await faire('envoi_preparer', { destinataire: donnees.destinataire, message: donnees.message });
 });
 
 // Survol : une zone du cerveau s'illumine, qu'on la survole sur le canvas ou sur son bouton
 document.addEventListener('pointerover', (ev) => {
   const z = ev.target.closest?.('[data-zone]');
-  if (z) zoneSurvol = z.dataset.zone;
+  if (z) { zoneSurvol = z.dataset.zone; cerveau3d?.survoler(zoneSurvol); }
 });
 document.addEventListener('pointerout', (ev) => {
   const z = ev.target.closest?.('[data-zone]');
-  if (z && !z.contains(ev.relatedTarget)) zoneSurvol = null;
+  if (z && !z.contains(ev.relatedTarget)) { zoneSurvol = null; cerveau3d?.survoler(null); }
 });
 
 // ----- Clics ---------------------------------------------------------------
@@ -1020,7 +1217,7 @@ document.addEventListener('click', async (ev) => {
   if (d.modal) return ouvrirModal(d.modal, d.id);
   if (d.fermer !== undefined) return fermerFenetre();
   if (d.mode) return changerMode(d.mode === 'demo');
-  if (d.act) await faire(d.act, { id: d.id, adresse: d.adresse });
+  if (d.act) await faire(d.act, { id: d.id, adresse: d.adresse, sous: d.sous, fiche: d.fiche, confirme: d.confirme });
 });
 
 $('#fenetre-fermer').addEventListener('click', fermerFenetre);
@@ -1028,6 +1225,12 @@ $('#fond-fenetre').addEventListener('click', (ev) => { if (ev.target.id === 'fon
 $('#btn-actualiser').addEventListener('click', () => faire('actualiser'));
 $('#btn-ajout').addEventListener('click', () => ouvrirModal('ajout'));
 $('#btn-quitter-demo').addEventListener('click', () => changerMode(false));
+async function simuler(critique) {
+  await api('/api/demo/mail', { method: 'POST', body: JSON.stringify({ critique }) });
+  await charger();
+}
+$('#btn-simuler').addEventListener('click', () => simuler(false));
+$('#btn-simuler-urgence').addEventListener('click', () => simuler(true));
 $('#btn-alertes').addEventListener('click', async () => {
   if (!('Notification' in window)) return toast('Ce navigateur ne permet pas les alertes.', true);
   const r = await Notification.requestPermission();

@@ -185,7 +185,7 @@ def envoi_refuser(m, p):
 
 
 def evolution_action(m, p):
-    return evolution.agir(m, p.get("action", ""), int(p.get("id", 0) or 0), p)
+    return evolution.agir(m, p.get("sous", ""), int(p.get("id", 0) or 0), p)
 
 
 TABLE = {

@@ -474,3 +474,53 @@ a.btn-hud:hover { text-decoration: none; }
   .menu-rubriques { width: auto; flex-direction: row; overflow-x: auto; align-self: stretch; padding: 8px; }
   .item-menu { width: auto; flex: none; }
 }
+
+/* ===== v4 : le cerveau 3D, posé sur une scène sombre (la lueur additive demande un fond sombre) ===== */
+.cerveau.est-3d { background: radial-gradient(ellipse at 50% 42%, #12233f 0%, #0a1426 48%, #060a14 100%);
+  border: 1px solid rgba(159, 216, 255, 0.18); box-shadow: 0 24px 60px rgba(20, 40, 80, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.06); color: #eef3fa; }
+.cerveau.est-3d canvas { touch-action: pan-y; cursor: grab; }
+.cerveau.est-3d .zone-cerveau { background: rgba(8, 16, 30, 0.66); border-color: rgba(159, 216, 255, 0.28); color: #eef3fa; min-width: 112px;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+.cerveau.est-3d .zone-cerveau .zone-nom { color: #b9c8de; }
+.cerveau.est-3d .zone-cerveau .zone-val { color: #eef3fa; }
+.cerveau.est-3d .zone-cerveau.survol, .cerveau.est-3d .zone-cerveau:hover, .cerveau.est-3d .zone-cerveau[aria-pressed="true"] {
+  background: rgba(20, 40, 70, 0.85); border-color: rgba(159, 216, 255, 0.7); box-shadow: 0 0 0 1px rgba(159, 216, 255, 0.35), 0 0 28px rgba(108, 192, 255, 0.35); }
+.cerveau.est-3d .zone-cerveau.niv-3 { border-color: rgba(255, 93, 108, 0.7); }
+.cerveau.est-3d .zone-cerveau.niv-3 .zone-val { color: #ff9aa4; }
+.cerveau.est-3d .zone-cerveau.niv-2 .zone-val { color: #ffc48a; }
+.cerveau.est-3d .cerveau-centre { left: 18px; top: auto; bottom: 18px; transform: none; text-align: left; width: min(380px, 56%); min-width: 0;
+  padding: 14px 18px; border-radius: 18px; background: rgba(8, 16, 30, 0.7); border: 1px solid rgba(159, 216, 255, 0.22);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); display: block; }
+.cerveau.est-3d .cerveau-centre:hover { border-color: rgba(159, 216, 255, 0.55); }
+.cerveau.est-3d .reseau-chiffre { color: #fff; font-size: 40px; line-height: 1; display: inline-block; margin-right: 8px; text-shadow: 0 0 24px rgba(108, 192, 255, 0.5); }
+.cerveau.est-3d .reseau-label { color: #b9c8de; }
+.cerveau.est-3d .synthese-hud { color: #d5deec; margin: 8px 0 0; max-width: none; font-size: 13px; line-height: 1.45; }
+.vue-ensemble { position: absolute; right: 16px; top: 16px; opacity: 0; pointer-events: none; transition: opacity 240ms var(--ease-out); }
+.cerveau.focus .vue-ensemble { opacity: 1; pointer-events: auto; }
+.cerveau:not(.est-3d) .vue-ensemble { display: none; }
+
+/* Pages v4 */
+.badge-nb { display: inline-block; min-width: 18px; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: #ff5d6c; color: #fff; font-size: 11px; font-weight: 600; line-height: 1.5; }
+.liste-hud.pleine { max-width: 900px; }
+.actions-demo { display: inline-flex; gap: 8px; margin-left: auto; }
+.bloc-envoi, .formulaire-envoi { max-width: 900px; padding: 16px 18px; margin: 10px 0 18px; }
+.texte-mail { white-space: pre-wrap; font: inherit; background: rgba(20, 32, 46, 0.05); border-radius: 12px; padding: 12px 14px; margin: 8px 0; }
+.grille-evo { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; margin: 10px 0 18px; max-width: 1100px; }
+.carte-evo, .journal-evo { padding: 16px 18px; }
+.carte-evo h3 { margin: 0; font-size: 15px; }
+.entete-evo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+.carte-evo.bloquee, .carte-evo.echec_essai, .carte-evo.echec_tests { border-color: rgba(255, 93, 108, 0.5); }
+.etapes-evo { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; padding: 0; margin: 10px 0; }
+.etapes-evo li { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(20, 32, 46, 0.07); color: var(--texte-3); }
+.etapes-evo li.fait { background: rgba(111, 227, 176, 0.25); color: #0f6a49; }
+.etapes-evo li.en-cours { background: rgba(47, 127, 216, 0.18); color: var(--accent-fort); font-weight: 600; }
+.barre-bas { overflow-x: auto; scrollbar-width: none; }
+.barre-bas .onglet { flex: 0 0 auto; }
+@media (max-width: 900px) {
+  .cerveau.est-3d { flex: none; height: 520px; }
+  .cerveau.est-3d .cerveau-centre { left: 10px; right: 10px; bottom: 10px; width: auto; padding: 10px 14px; }
+  .cerveau.est-3d .reseau-chiffre { font-size: 30px; }
+  .cerveau.est-3d .synthese-hud { font-size: 12px; }
+  .cerveau.est-3d .zone-cerveau { min-width: 84px; padding: 5px 9px; }
+  .vue-ensemble { top: 10px; right: 10px; }
+}

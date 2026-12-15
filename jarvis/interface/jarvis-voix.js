@@ -97,6 +97,39 @@
     orbe.classList.remove('ecoute', 'parle', 'reflexion');
     if (classe) orbe.classList.add(classe);
     animerOrbe(classe || 'repos');
+    const cerveau = window.Cerveau3D && window.Cerveau3D.courant;       // le cerveau 3D suit l'état de la voix
+    if (cerveau) cerveau.etat(classe || 'repos');
+    if (classe === 'ecoute') ecouterNiveau(); else arreterNiveau();
+  }
+
+  // Ondes du cerveau qui suivent le micro (Web Audio). Facultatif : sans accès au micro, le cerveau reste calme.
+  let audio = null;
+  async function ecouterNiveau() {
+    if (audio || !navigator.mediaDevices?.getUserMedia || reduire) return;
+    try {
+      const flux = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const analyseur = ctx.createAnalyser();
+      analyseur.fftSize = 256;
+      ctx.createMediaStreamSource(flux).connect(analyseur);
+      const donnees = new Uint8Array(analyseur.frequencyBinCount);
+      audio = { flux, ctx, boucle: 0 };
+      const lire = () => {
+        analyseur.getByteFrequencyData(donnees);
+        const moyenne = donnees.reduce((a, b) => a + b, 0) / donnees.length / 128;
+        window.Cerveau3D?.courant?.niveauMicro(Math.min(1, moyenne * 1.6));
+        audio.boucle = requestAnimationFrame(lire);
+      };
+      lire();
+    } catch (_) { audio = null; }
+  }
+  function arreterNiveau() {
+    if (!audio) return;
+    cancelAnimationFrame(audio.boucle);
+    audio.flux.getTracks().forEach((t) => t.stop());
+    audio.ctx.close().catch(() => {});
+    audio = null;
+    window.Cerveau3D?.courant?.niveauMicro(0);
   }
   function ouvrir(afficher = true) {
     panneau.hidden = !afficher;
@@ -120,6 +153,7 @@
       || voix.find((v) => /^fr/i.test(v.lang));
     if (choisie) u.voice = choisie;
     u.onstart = () => { parlant = true; arreterMicro(); etat('parle'); };
+    u.onboundary = () => window.Cerveau3D?.courant?.mot();       // le réseau s'allume au rythme des mots
     u.onend = () => { parlant = false; etat(null); if (mainsLibres) demarrerMicro(); };
     u.onerror = () => { parlant = false; etat(null); };
     synthese.speak(u);

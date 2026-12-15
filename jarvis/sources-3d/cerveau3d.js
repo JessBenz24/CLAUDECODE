@@ -4,21 +4,21 @@
 // (Three.js y est inclus : aucun CDN au lancement). Voir sources-3d/LISEZMOI.md pour le reconstruire.
 import {
   WebGLRenderer, Scene, PerspectiveCamera, BufferGeometry, Float32BufferAttribute, Points, ShaderMaterial,
-  AdditiveBlending, LineSegments, InstancedMesh, SphereGeometry, MeshBasicMaterial, Object3D, Color, Vector3,
+  NormalBlending, LineSegments, InstancedMesh, SphereGeometry, MeshBasicMaterial, Object3D, Color, Vector3,
   DynamicDrawUsage,
 } from 'three';
 
 // ----- Les régions : place et couleur FIXES ---------------------------------------------------
 export const REGIONS = {
-  priorites: { nom: 'À traiter en priorité', couleur: '#ffe6a0', centre: [0, 0.0, 0.02], rayon: 0.4 },
-  paiements: { nom: 'Paiements', couleur: '#5aa2ff', centre: [-0.66, 0.05, 0.0], rayon: 0.5 },
-  rdv: { nom: 'Rendez-vous', couleur: '#4fe0b0', centre: [0.66, 0.05, 0.0], rayon: 0.5 },
-  infos: { nom: 'Infos importantes', couleur: '#a98bff', centre: [0, 0.36, 0.5], rayon: 0.5 },
-  colis: { nom: 'Colis', couleur: '#55c7e6', centre: [0, 0.14, -0.58], rayon: 0.46 },
-  verifier: { nom: 'À vérifier', couleur: '#f070d0', centre: [0, -0.4, 0.38], rayon: 0.46 },
+  priorites: { nom: 'À traiter en priorité', couleur: '#f5a300', centre: [0, 0.0, 0.02], rayon: 0.4 },
+  paiements: { nom: 'Paiements', couleur: '#2f7fd8', centre: [-0.66, 0.05, 0.0], rayon: 0.5 },
+  rdv: { nom: 'Rendez-vous', couleur: '#12b886', centre: [0.66, 0.05, 0.0], rayon: 0.5 },
+  infos: { nom: 'Infos importantes', couleur: '#7c5cf0', centre: [0, 0.36, 0.5], rayon: 0.5 },
+  colis: { nom: 'Colis', couleur: '#12a4d0', centre: [0, 0.14, -0.58], rayon: 0.46 },
+  verifier: { nom: 'À vérifier', couleur: '#e83e9b', centre: [0, -0.4, 0.38], rayon: 0.46 },
 };
 export const ORDRE = Object.keys(REGIONS);
-const NIVEAU_COULEUR = [null, '#ffd65a', '#ff9f43', '#ff5d6c'];   // jaune, orange, rouge : réservés aux urgences
+const NIVEAU_COULEUR = [null, '#f2a900', '#ff7a1a', '#e5253a'];   // jaune, orange, rouge : réservés aux urgences
 
 const mulberry32 = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -66,7 +66,7 @@ function genererCerveau(n, rnd) {
   return { pos, reg, graine, taille, parRegion };
 }
 
-function genererSynapses(pos, reg, n, rnd, rayon = 0.17) {
+function genererSynapses(pos, reg, n, rnd, rayon = 0.2) {
   const cellule = rayon, grille = new Map();
   const cle = (x, y, z) => `${Math.floor(x / cellule)},${Math.floor(y / cellule)},${Math.floor(z / cellule)}`;
   for (let i = 0; i < n; i++) { const k = cle(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); (grille.get(k) || grille.set(k, []).get(k)).push(i); }
@@ -86,12 +86,29 @@ function genererSynapses(pos, reg, n, rnd, rayon = 0.17) {
     proches.sort((a, b) => a[0] - b[0]);
     for (const [, j] of proches.slice(0, 2 + (rnd() < 0.4 ? 1 : 0))) { aretes.push([i, j]); voisins[i].push(j); voisins[j].push(i); }
   }
-  const p = new Float32Array(aretes.length * 6), r = new Float32Array(aretes.length * 2);
+  // Liens courbes : chaque arête est un arc (courbe de Bézier) découpé en SEG segments, jamais une droite
+  const SEG = 5;
+  const p = new Float32Array(aretes.length * SEG * 6), r = new Float32Array(aretes.length * SEG * 2);
   aretes.forEach(([a, b], k) => {
-    p.set([pos[a * 3], pos[a * 3 + 1], pos[a * 3 + 2], pos[b * 3], pos[b * 3 + 1], pos[b * 3 + 2]], k * 6);
-    r[k * 2] = reg[a]; r[k * 2 + 1] = reg[b];
+    const A = [pos[a * 3], pos[a * 3 + 1], pos[a * 3 + 2]], B = [pos[b * 3], pos[b * 3 + 1], pos[b * 3 + 2]];
+    const dx = B[0] - A[0], dy = B[1] - A[1], dz = B[2] - A[2];
+    const lon = Math.hypot(dx, dy, dz) || 1;
+    let ox = rnd() - 0.5, oy = rnd() - 0.5, oz = rnd() - 0.5;                 // direction de la courbure, perpendiculaire au lien
+    const dot = (ox * dx + oy * dy + oz * dz) / (lon * lon);
+    ox -= dot * dx; oy -= dot * dy; oz -= dot * dz;
+    const on = Math.hypot(ox, oy, oz) || 1, amp = lon * (0.14 + rnd() * 0.22);
+    const C = [(A[0] + B[0]) / 2 + (ox / on) * amp, (A[1] + B[1]) / 2 + (oy / on) * amp, (A[2] + B[2]) / 2 + (oz / on) * amp];
+    const pt = (u) => [0, 1, 2].map((i) => (1 - u) * (1 - u) * A[i] + 2 * (1 - u) * u * C[i] + u * u * B[i]);
+    let prec = A;
+    for (let q = 1; q <= SEG; q++) {
+      const cur = q === SEG ? B : pt(q / SEG);
+      const o = (k * SEG + q - 1);
+      p.set([...prec, ...cur], o * 6);
+      r[o * 2] = reg[a]; r[o * 2 + 1] = reg[a];
+      prec = cur;
+    }
   });
-  return { p, r, voisins, nombre: aretes.length };
+  return { p, r, voisins, nombre: aretes.length * SEG };
 }
 
 // ----- Shaders (lueur additive maîtrisée : pas de post-traitement, donc léger) ---------------------
@@ -111,7 +128,7 @@ vec3 teinte(vec3 c, float a) {   // fait tourner la couleur dans le temps (espac
   return clamp(vec3(Y + 0.956 * I2 + 0.621 * Q2, Y - 0.272 * I2 - 0.647 * Q2, Y - 1.106 * I2 + 1.703 * Q2), 0.0, 1.0);
 }
 uniform float uForce[6]; uniform float uRouge[6]; uniform float uVis[6]; uniform vec3 uCouleur[6];
-vec3 couleurDe(int r) { return mix(uCouleur[r], vec3(1.0, 0.36, 0.42), uRouge[r]); }
+vec3 couleurDe(int r) { return mix(uCouleur[r], vec3(0.9, 0.15, 0.22), uRouge[r]); }
 `;
 const VS_POINTS = COMMUN + `
 uniform float uPx, uEchelle;
@@ -126,32 +143,31 @@ void main() {
   float nappe = 0.5 + 0.5 * sin(dot(position, vec3(2.3, 1.4, 1.9)) * 3.2 - uTime * 0.32);   // nappes de lumière qui coulent, très lentement
   float onde = uMic * max(sin(length(position) * 9.0 - uTime * 5.0), 0.0);
   float cascade = uActivite * step(0.8, fract(aGraine * 7.0 + uTime * 0.8));
-  float lum = (0.2 + 0.24 * nappe + 0.22 * avant) * uVis[r] + f * 0.9 + cascade * 0.9 + onde * 0.9 + uMot * 0.45;
-  vec3 col = teinte(couleurDe(r), (1.0 - f) * 0.9 * sin(uTime * 0.11 + dot(position, vec3(1.7, 1.1, 1.3)) * 2.2));
-  col = mix(col, vec3(1.0, 0.9, 0.7), 0.16 * nappe * (1.0 - f));
+  float lum = (0.42 + 0.3 * nappe + 0.3 * avant) * uVis[r] + f * 0.9 + cascade * 0.9 + onde * 0.9 + uMot * 0.45;
+  vec3 col = teinte(couleurDe(r), (1.0 - f) * 0.6 * sin(uTime * 0.11 + dot(position, vec3(1.7, 1.1, 1.3)) * 2.2));
   vCol = col; vA = clamp(lum, 0.0, 1.5);
   gl_Position = projectionMatrix * mv;
   gl_PointSize = aTaille * 0.03 * uPx * uEchelle * (0.8 + 0.5 * avant) * (1.0 + f * 0.7 + onde * 0.5) / -mv.z;
 }`;
 const FS_POINTS = `
-varying vec3 vCol; varying float vA; uniform float uExposition;
+varying vec3 vCol; varying float vA;
 void main() {
   float d = length(gl_PointCoord - 0.5);
   float a = smoothstep(0.5, 0.0, d); a *= a;
-  gl_FragColor = vec4(vCol * vA * uExposition, a * clamp(vA, 0.0, 1.0));
+  gl_FragColor = vec4(pow(vCol, vec3(0.4545)), a * clamp(vA, 0.0, 1.0));
 }`;
 const VS_LIGNES = COMMUN + `
 attribute float aRegion;
 varying vec3 vCol; varying float vA;
 void main() {
   int r = int(aRegion + 0.5);
-  vCol = teinte(couleurDe(r), (1.0 - uForce[r]) * 0.9 * sin(uTime * 0.11 + dot(position, vec3(1.7, 1.1, 1.3)) * 2.2));
-  vA = (0.11 + 0.55 * uForce[r] + 0.25 * uActivite * (0.5 + 0.5 * sin(uTime * 3.0 + float(r)))) * uVis[r];
+  vCol = teinte(couleurDe(r), (1.0 - uForce[r]) * 0.6 * sin(uTime * 0.11 + dot(position, vec3(1.7, 1.1, 1.3)) * 2.2));
+  vA = (0.22 + 0.55 * uForce[r] + 0.25 * uActivite * (0.5 + 0.5 * sin(uTime * 3.0 + float(r)))) * uVis[r];
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position + flux(position, uTime), 1.0);
 }`;
 const FS_LIGNES = `
 varying vec3 vCol; varying float vA; uniform float uExposition;
-void main() { gl_FragColor = vec4(vCol * uExposition, clamp(vA, 0.0, 0.9)); }`;
+void main() { gl_FragColor = vec4(pow(vCol, vec3(0.4545)), clamp(vA, 0.0, 0.9)); }`;
 const VS_IMPULSIONS = `
 attribute float aTaille; attribute vec3 aCouleur; attribute float aAlpha;
 uniform float uPx, uEchelle; varying vec3 vCol; varying float vA;
@@ -198,7 +214,7 @@ export function creer(conteneur, options = {}) {
   // Neurones (nuage de points)
   const unif = uniformesCommuns();
   const matPoints = new ShaderMaterial({ uniforms: { ...unif, uPx: { value: 1 }, uEchelle: { value: 1 } }, vertexShader: VS_POINTS,
-    fragmentShader: FS_POINTS, transparent: true, depthWrite: false, blending: AdditiveBlending });
+    fragmentShader: FS_POINTS, transparent: true, depthWrite: false, blending: NormalBlending });
   const gPoints = new BufferGeometry();
   gPoints.setAttribute('position', new Float32BufferAttribute(cerveau.pos, 3));
   gPoints.setAttribute('aRegion', new Float32BufferAttribute(cerveau.reg, 1));
@@ -209,7 +225,7 @@ export function creer(conteneur, options = {}) {
 
   // Synapses (lignes)
   const matLignes = new ShaderMaterial({ uniforms: unif, vertexShader: VS_LIGNES, fragmentShader: FS_LIGNES,
-    transparent: true, depthWrite: false, blending: AdditiveBlending });
+    transparent: true, depthWrite: false, blending: NormalBlending });
   const gLignes = new BufferGeometry();
   gLignes.setAttribute('position', new Float32BufferAttribute(synapses.p, 3));
   gLignes.setAttribute('aRegion', new Float32BufferAttribute(synapses.r, 1));
@@ -229,8 +245,8 @@ export function creer(conteneur, options = {}) {
   gLueur.setAttribute('aCouleur', new Float32BufferAttribute(lueurCouleur, 3).setUsage(DynamicDrawUsage));
   gLueur.setAttribute('aAlpha', new Float32BufferAttribute(lueurAlpha, 1).setUsage(DynamicDrawUsage));
   const matLueur = new ShaderMaterial({ uniforms: { uPx: { value: 1 }, uEchelle: { value: 1 } }, vertexShader: VS_IMPULSIONS,
-    fragmentShader: FS_POINTS.replace('varying vec3 vCol; varying float vA; uniform float uExposition;', 'varying vec3 vCol; varying float vA; float uExposition = 1.0;'),
-    transparent: true, depthWrite: false, blending: AdditiveBlending });
+    fragmentShader: FS_POINTS,
+    transparent: true, depthWrite: false, blending: NormalBlending });
   const lueur = new Points(gLueur, matLueur); lueur.frustumCulled = false;
 
   // Impulsions : des étincelles qui voyagent le long des synapses
@@ -246,7 +262,7 @@ export function creer(conteneur, options = {}) {
   // Cœur : une source lumineuse blanche, fixe, au centre ; des fibres partent vers chaque région
   const gCoeur = new BufferGeometry();
   const cc = REGIONS.priorites.centre;
-  const halos = [[2.2, 0.14, [1.0, 0.6, 0.18]], [1.3, 0.26, [1.0, 0.76, 0.32]], [0.6, 0.34, [1.0, 0.86, 0.5]], [0.3, 0.6, [1.0, 0.95, 0.75]], [0.12, 1.0, [1, 1, 1]]];
+  const halos = [[2.4, 0.16, [1.0, 0.82, 0.35]], [1.4, 0.28, [1.0, 0.68, 0.18]], [0.75, 0.5, [1.0, 0.52, 0.06]], [0.36, 0.85, [1.0, 0.8, 0.3]], [0.14, 1.0, [1, 1, 1]]];
   gCoeur.setAttribute('position', new Float32BufferAttribute(halos.flatMap(() => cc), 3));
   gCoeur.setAttribute('aTaille', new Float32BufferAttribute(halos.map((h) => h[0] * 0.7), 1));
   gCoeur.setAttribute('aCouleur', new Float32BufferAttribute(halos.flatMap((h) => h[2]), 3));
@@ -361,7 +377,7 @@ export function creer(conteneur, options = {}) {
       const vis = etat.focus && etat.focus !== it.zone ? 0.25 : 1;
       tmp.position.set(p[0], p[1], p[2]); tmp.scale.setScalar(echelle * (reduit ? 1 : 1)); tmp.updateMatrix();
       instances.setMatrixAt(i, tmp.matrix);
-      const hex = it.formation ? '#f070d0' : it.niveau > 0 ? NIVEAU_COULEUR[it.niveau] : REGIONS[it.zone].couleur;
+      const hex = it.formation ? '#e83e9b' : it.niveau > 0 ? NIVEAU_COULEUR[it.niveau] : REGIONS[it.zone].couleur;
       coul.set(hex); instances.setColorAt(i, coul.clone().multiplyScalar(vis));
       lueurPos.set(p, i * 3);
       lueurTaille[i] = (it.niveau >= 2 ? 0.16 : 0.11) * (0.7 + it.poids) * (1 + battement * 1.2) * vis;

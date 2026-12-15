@@ -17,8 +17,8 @@ const VUES = [
   ['tableau', 'Tableau'], ['en_cours', 'En cours'], ['a_verifier', 'À vérifier'], ['calendrier', 'Calendrier'],
   ['statistiques', 'Statistiques'], ['newsletters', 'Newsletters'], ['termine', 'Terminé'], ['evolution', 'Évolution'],
 ];
-const COULEURS = { priorites: '#ffe6a0', paiements: '#5aa2ff', rdv: '#4fe0b0', infos: '#a98bff', colis: '#55c7e6', verifier: '#f070d0',
-  a_verifier: '#f070d0', en_cours: '#ffb86b', calendrier: '#4fe0b0', statistiques: '#5aa2ff', newsletters: '#a98bff', termine: '#8fa3bd', evolution: '#f070d0' };
+const COULEURS = { priorites: '#f5a300', paiements: '#2f7fd8', rdv: '#12b886', infos: '#7c5cf0', colis: '#12a4d0', verifier: '#e83e9b',
+  a_verifier: '#e83e9b', en_cours: '#f08a1c', calendrier: '#12b886', statistiques: '#2f7fd8', newsletters: '#7c5cf0', termine: '#7a8699', evolution: '#e83e9b' };
 // Région du cerveau survolée par la caméra quand on ouvre une page
 const REGION_VUE = { en_cours: 'priorites', a_verifier: 'verifier', calendrier: 'rdv', statistiques: 'paiements', newsletters: 'infos', evolution: 'verifier' };
 const NIVEAU_LIBELLE = ['Normal', 'Surveiller', 'Important', 'Critique'];
@@ -415,7 +415,7 @@ function demarrerReseau() {
 }
 function creerReseau(canvas, niveau) {
   const ctx = canvas.getContext('2d');
-  const base = '140, 190, 240';         // neurones : bleu clair sur fond sombre
+  const base = '74, 116, 166';          // neurones : bleu graphite sur fond blanc
   const pulse = '47, 127, 216';
   const ROUGE = '255, 93, 108', ORANGE = '255, 159, 67', BLANC = '20, 70, 140';   // zone active : bleu profond
   let w = 0, h = 0, noeuds = [], impulsions = [], liens = [], raf = null, dernier = 0;

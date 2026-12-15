@@ -224,12 +224,12 @@ function rendreNavigation() {
     return `<div class="groupe${ouvert ? ' ouvert' : ''}" data-groupe="${cle}">
       <button class="groupe-tete" data-groupe-toggle="${cle}" aria-expanded="${ouvert}"><i class="tic" aria-hidden="true"></i><span>${titre}</span>
         <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <div class="groupe-corps"><div>${ids.map(pageLigne).join('')}</div></div></div>`;
+      <div class="groupe-corps"><div>${ids.map((i) => (i === 'colis' ? zoneLigne(i) : pageLigne(i))).join('')}</div></div></div>`;
   };
   $('#menu-items').innerHTML = ligne('apercu', 'Vue d’ensemble', 'data-vue="apercu"', '')
-    + ['priorites', 'rdv', 'paiements', 'colis'].map(zoneLigne).join('')
+    + ['priorites', 'rdv', 'paiements'].map(zoneLigne).join('')
     + pageLigne('evolution')
-    + groupe('suivi', 'Suivi', ['statistiques', 'en_cours', 'a_verifier'])
+    + groupe('suivi', 'Suivi', ['colis', 'statistiques', 'en_cours', 'a_verifier'])
     + groupe('plus', 'Plus', ['newsletters', 'termine']);
 }
 let groupesOuverts = { suivi: false, plus: false };
@@ -360,7 +360,7 @@ const ZONES = [
   { id: 'paiements', nom: 'Paiements', x: 16, y: 44 },
   { id: 'rdv', nom: 'Calendrier', x: 84, y: 44 },
   { id: 'infos', nom: 'Infos importantes', x: 50, y: 13 },
-  { id: 'colis', nom: 'Colis', x: 50, y: 87 },
+  { id: 'colis', nom: 'Livraison', x: 50, y: 87 },
   { id: 'verifier', nom: 'À vérifier', x: 70, y: 80 },
 ];
 const FILTRE_ZONE = {
@@ -689,8 +689,8 @@ function vueApercu() {
     <p class="dash-date">${e(mois)}</p>
     ${carteDash('rdv', 'Agenda', rdvs.length, agenda)}
     ${carteDash('priorites', 'À traiter', prio.length, aTraiter)}
-    ${carteDash('paiements', 'Paiements à réaliser', euros(somme(pay)), aPayer)}
-    ${carteDash('colis', 'Colis en cours', colis.length, enCours)}
+    ${carteDash('paiements', 'Paiements à réaliser', pay.length, aPayer)}
+    ${carteDash('colis', 'Livraisons en cours', colis.length, enCours)}
   </div>`;
 }
 

@@ -758,3 +758,10 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
   .mini-ligne .ml-droite { order: 2; } .mini-ligne .tag { order: 3; }
   .ml-titre, .ml-sous { white-space: normal; }
 }
+
+/* v6.12 — même espacement entre tous les onglets, menus déroulants compris */
+.groupe { margin-top: 0; }
+.groupe-tete, .menu-item { min-height: 42px; }
+.groupe-tete { font-size: inherit; }
+@media (min-width: 901px) { body:has(.volet-rdv) .groupe-tete, body:has(.volet-rdv) .menu-item { min-height: 34px; } }
+@media (max-width: 900px) { .groupe-tete, .menu-item { min-height: 38px; } }

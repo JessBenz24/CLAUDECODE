@@ -170,8 +170,8 @@ function rendre() {
   const etaitOuvert = !volet.hidden;
   const id = config ? 'config' : idSelection();
   const teinte = COULEURS[config ? 'priorites' : (vue === 'tableau' ? zoneOuverte : vue)] || '#9fd8ff';
-  volet.classList.toggle('large', !config && (vue === 'apercu' || vue === 'calendrier' || zoneOuverte === 'rdv'));
-  volet.classList.toggle('volet-rdv', zoneOuverte === 'rdv' && !config);
+  volet.classList.toggle('large', !config && (vue === 'apercu' || vue === 'calendrier' || (zoneOuverte === 'rdv' || zoneOuverte === 'priorites')));
+  volet.classList.toggle('volet-rdv', (zoneOuverte === 'rdv' || zoneOuverte === 'priorites') && !config);
   volet.style.setProperty('--teinte', teinte);
   document.body.classList.toggle('volet-ouvert', ouvert);
   volet.hidden = !ouvert;
@@ -703,7 +703,9 @@ function vueZone(id) {
     memo = `<div class="memo"><h3 class="titre-section">Mémo <small>à retenir, rien à faire</small></h3>
       <div class="liste-hud">${infos.length ? infos.map(ligneInfo).join('') : videHud('Rien de particulier à retenir.')}</div></div>`;
   }
-  return `<div class="liste-hud">${items.length ? items.map(ROW_ZONE[id]).join('') : videHud('Rien à afficher pour le moment.')}</div>${memo}`;
+  const liste = `<div class="liste-hud">${items.length ? items.map(ROW_ZONE[id]).join('') : videHud('Rien à afficher pour le moment.')}</div>`;
+  if (id === 'priorites') return `<div class="traiter-deux"><div class="traiter-liste">${liste}</div>${memo}</div>`;
+  return liste;
 }
 
 // ----- Autres vues -------------------------------------------------------

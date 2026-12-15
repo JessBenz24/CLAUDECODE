@@ -96,7 +96,10 @@ function genererSynapses(pos, reg, n, rnd, rayon = 0.17) {
 
 // ----- Shaders (lueur additive maîtrisée : pas de post-traitement, donc léger) ---------------------
 const COMMUN = `
-uniform float uTime, uActivite, uMic, uMot, uExposition;
+uniform float uTime, uActivite, uMic, uMot, uExposition, uCam;
+vec3 flux(vec3 p, float t) {   // dérive lente et continue : le même déplacement pour un point et pour les fils qui y sont attachés
+  return 0.03 * vec3(sin(t * 0.42 + p.y * 6.0 + p.z * 3.0), sin(t * 0.36 + p.z * 6.0 + p.x * 3.0), sin(t * 0.39 + p.x * 6.0 + p.y * 3.0));
+}
 uniform float uForce[6]; uniform float uRouge[6]; uniform float uVis[6]; uniform vec3 uCouleur[6];
 vec3 couleurDe(int r) { return mix(uCouleur[r], vec3(1.0, 0.36, 0.42), uRouge[r]); }
 `;
@@ -107,14 +110,18 @@ varying vec3 vCol; varying float vA;
 void main() {
   int r = int(aRegion + 0.5);
   float f = uForce[r];
-  float tw = 0.5;   // lumière stable : plus de scintillement permanent
+  vec3 p = position + flux(position, uTime);
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  float avant = clamp(0.5 + (uCam - (-mv.z)) / 1.7, 0.0, 1.0);          // profondeur de champ : l'avant est net et lumineux, l'arrière s'estompe
+  float nappe = 0.5 + 0.5 * sin(dot(position, vec3(2.3, 1.4, 1.9)) * 3.2 - uTime * 0.32);   // nappes de lumière qui coulent, très lentement
   float onde = uMic * max(sin(length(position) * 9.0 - uTime * 5.0), 0.0);
   float cascade = uActivite * step(0.8, fract(aGraine * 7.0 + uTime * 0.8));
-  float lum = (0.26 + 0.3 * tw) * uVis[r] + f * 0.9 + cascade * 0.9 + onde * 0.9 + uMot * 0.45;
-  vCol = couleurDe(r); vA = clamp(lum, 0.0, 1.5);
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  float lum = (0.2 + 0.24 * nappe + 0.22 * avant) * uVis[r] + f * 0.9 + cascade * 0.9 + onde * 0.9 + uMot * 0.45;
+  vec3 col = couleurDe(r);
+  col = mix(col, vec3(1.0, 0.9, 0.7), 0.16 * nappe * (1.0 - f));
+  vCol = col; vA = clamp(lum, 0.0, 1.5);
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = aTaille * 0.03 * uPx * uEchelle * (1.0 + f * 0.7 + onde * 0.5) / -mv.z;
+  gl_PointSize = aTaille * 0.03 * uPx * uEchelle * (0.8 + 0.5 * avant) * (1.0 + f * 0.7 + onde * 0.5) / -mv.z;
 }`;
 const FS_POINTS = `
 varying vec3 vCol; varying float vA; uniform float uExposition;
@@ -130,7 +137,7 @@ void main() {
   int r = int(aRegion + 0.5);
   vCol = couleurDe(r);
   vA = (0.07 + 0.55 * uForce[r] + 0.25 * uActivite * (0.5 + 0.5 * sin(uTime * 3.0 + float(r)))) * uVis[r];
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position + flux(position, uTime), 1.0);
 }`;
 const FS_LIGNES = `
 varying vec3 vCol; varying float vA; uniform float uExposition;
@@ -146,7 +153,7 @@ void main() {
 }`;
 
 const uniformesCommuns = () => ({
-  uTime: { value: 0 }, uActivite: { value: 0 }, uMic: { value: 0 }, uMot: { value: 0 }, uExposition: { value: 1 },
+  uTime: { value: 0 }, uActivite: { value: 0 }, uMic: { value: 0 }, uMot: { value: 0 }, uExposition: { value: 1 }, uCam: { value: 3.6 },
   uForce: { value: new Array(6).fill(0) }, uRouge: { value: new Array(6).fill(0) }, uVis: { value: new Array(6).fill(1) },
   uCouleur: { value: ORDRE.map((id) => new Color(REGIONS[id].couleur)) },
 });
@@ -264,6 +271,8 @@ export function creer(conteneur, options = {}) {
   const impulsions = [];
   let items = [];                                   // {zone, idx, niveau, poids, id}
   let yaw = 0, pitch = 0.12, dist = 3.6, cible = new Vector3();
+  const parallaxe = { x: 0, y: 0, cx: 0, cy: 0 };
+  window.addEventListener('pointermove', (ev) => { parallaxe.cx = ev.clientX / window.innerWidth - 0.5; parallaxe.cy = ev.clientY / window.innerHeight - 0.5; });
   let yawC = 0, pitchC = 0.12, distC = 3.6, cibleC = new Vector3(), manuel = 0;
   const vue = { w: 1, h: 1 };
   let raf = null, dernier = 0, temps = 0, imagesFps = [], qualite = eco ? 0 : 2, actif = true, perdu = false;
@@ -405,6 +414,7 @@ export function creer(conteneur, options = {}) {
 
   function miseAJour(dt) {
     const k = 1 - Math.exp(-dt * 4);
+    parallaxe.x = lerp(parallaxe.x, parallaxe.cx, 1 - Math.exp(-dt * 1.5)); parallaxe.y = lerp(parallaxe.y, parallaxe.cy, 1 - Math.exp(-dt * 1.5));
     // caméra : rotation lente au repos (aller-retour), approche de la région choisie
     if (etat.focus) {
       const c = matRegions[ORDRE.indexOf(etat.focus)];
@@ -415,7 +425,7 @@ export function creer(conteneur, options = {}) {
     } else {
       cibleC.set(0, 0, 0);
       { const t = Math.tan((camera.fov * Math.PI) / 360); distC = Math.max(1.12 / (t * camera.aspect), 0.8 / t) * 1.05 * (camera.aspect < 0.9 ? 0.74 : 1); }
-      yawC = (reduit ? 0 : Math.sin(temps * 0.13) * 0.55) + manuel; pitchC = 0.14 + (reduit ? 0 : Math.sin(temps * 0.09) * 0.05);
+      yawC = (reduit ? 0 : Math.sin(temps * 0.13) * 0.55 + parallaxe.x * 0.3) + manuel; pitchC = 0.14 + (reduit ? 0 : Math.sin(temps * 0.09) * 0.07 - parallaxe.y * 0.12);
     }
     placerCamera(reduit ? 1 : k);
     // régions : survol, focus, battements, impulsions arrivées
@@ -434,7 +444,7 @@ export function creer(conteneur, options = {}) {
     if (etat.mode === 'reflexion' && temps > prochaineCascade) { impulsion(ORDRE[1 + Math.floor(rnd() * 5)]); prochaineCascade = temps + 0.11; }
     etat.mic = lerp(etat.mic, etat.mode === 'ecoute' ? Math.max(0.15, etat.micCible) : 0, k * 1.6);
     etat.mot = Math.max(0, etat.mot - dt * 3.2);
-    unif.uTime.value = temps; unif.uActivite.value = etat.activite; unif.uMic.value = etat.mic; unif.uMot.value = etat.mot;
+    unif.uCam.value = dist; unif.uTime.value = temps; unif.uActivite.value = etat.activite; unif.uMic.value = etat.mic; unif.uMot.value = etat.mot;
     // impulsions
     let n = 0;
     for (let i = impulsions.length - 1; i >= 0; i--) {

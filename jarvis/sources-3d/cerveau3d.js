@@ -10,12 +10,12 @@ import {
 
 // ----- Les régions : place et couleur FIXES ---------------------------------------------------
 export const REGIONS = {
-  priorites: { nom: 'À traiter en priorité', couleur: '#d7f6ff', centre: [0, 0.02, 0.02], rayon: 0.34 },
-  paiements: { nom: 'Paiements', couleur: '#5aa2ff', centre: [-0.78, 0.08, 0.0], rayon: 0.55 },
-  rdv: { nom: 'Rendez-vous', couleur: '#4fe0b0', centre: [0.78, 0.08, 0.0], rayon: 0.55 },
-  infos: { nom: 'Infos importantes', couleur: '#a98bff', centre: [0, 0.5, 0.62], rayon: 0.55 },
-  colis: { nom: 'Colis', couleur: '#55c7e6', centre: [0, 0.2, -0.78], rayon: 0.5 },
-  verifier: { nom: 'À vérifier', couleur: '#f070d0', centre: [0, -0.5, 0.5], rayon: 0.5 },
+  priorites: { nom: 'À traiter en priorité', couleur: '#ffe6a0', centre: [0, 0.0, 0.02], rayon: 0.4 },
+  paiements: { nom: 'Paiements', couleur: '#5aa2ff', centre: [-0.66, 0.05, 0.0], rayon: 0.5 },
+  rdv: { nom: 'Rendez-vous', couleur: '#4fe0b0', centre: [0.66, 0.05, 0.0], rayon: 0.5 },
+  infos: { nom: 'Infos importantes', couleur: '#a98bff', centre: [0, 0.36, 0.5], rayon: 0.5 },
+  colis: { nom: 'Colis', couleur: '#55c7e6', centre: [0, 0.14, -0.58], rayon: 0.46 },
+  verifier: { nom: 'À vérifier', couleur: '#f070d0', centre: [0, -0.4, 0.38], rayon: 0.46 },
 };
 export const ORDRE = Object.keys(REGIONS);
 const NIVEAU_COULEUR = [null, '#ffd65a', '#ff9f43', '#ff5d6c'];   // jaune, orange, rouge : réservés aux urgences
@@ -37,7 +37,7 @@ function regionDe(x, y, z) {
   for (const id of ORDRE) {
     const [cx, cy, cz] = REGIONS[id].centre;
     let d = (x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2;
-    if (id === 'priorites') d *= 1.8 / Math.max(0.5, 1);        // le cœur ne grossit pas aux dépens des lobes
+    if (id === 'priorites') d *= 0.9;
     if (d < d2) { d2 = d; meilleur = id; }
   }
   return meilleur;
@@ -49,14 +49,13 @@ function genererCerveau(n, rnd) {
   for (let i = 0; i < n; i++) {
     const s = rnd() < 0.5 ? -1 : 1;
     const cosT = rnd() * 2 - 1, sinT = Math.sqrt(1 - cosT * cosT), phi = rnd() * Math.PI * 2;
-    const t = rnd() < 0.7 ? 1 : Math.cbrt(rnd());                      // surface surtout, un peu de volume
+    const t = rnd() < 0.62 ? 1 : Math.cbrt(rnd());                      // surface surtout, un peu de volume
     const lx = sinT * Math.cos(phi) * t, ly = cosT * t, lz = sinT * Math.sin(phi) * t;
     const plis = t > 0.9 ? 1 + 0.07 * Math.sin(6.3 * lx + 3 * ly) * Math.sin(5.1 * lz + 4 * ly) + 0.04 * Math.sin(11 * ly + 9 * lz) : 1;
-    let x = lx * 0.5 * plis, y = ly * 0.72 * plis, z = lz * 1.0 * plis;
-    y = y < -0.35 ? -0.35 + (y + 0.35) * 0.55 : y;                      // dessous aplati
-    x *= 1 - 0.18 * Math.max(0, -z);                                    // arrière plus étroit
-    x = s * (0.53 + x * s);                                             // deux hémisphères, scissure au milieu
-    if (s * x < 0.035) x = s * 0.035;
+    let x = lx * 0.92 * plis, y = ly * 0.64 * plis, z = lz * 0.8 * plis;   // un seul cerveau, compact
+    y = y < -0.3 ? -0.3 + (y + 0.3) * 0.55 : y;                         // dessous aplati
+    x *= 1 - 0.14 * Math.max(0, -z / 0.8);                              // arrière un peu plus étroit
+    if (rnd() < 0.13) { x = (rnd() + rnd() + rnd() - 1.5) * 0.3; y = (rnd() + rnd() + rnd() - 1.5) * 0.26; z = 0.02 + (rnd() + rnd() + rnd() - 1.5) * 0.3; }   // le cœur : un amas dense au centre
     const r = regionDe(x, y, z);
     pos.set([x, y, z], i * 3);
     reg[i] = ORDRE.indexOf(r);
@@ -230,9 +229,9 @@ export function creer(conteneur, options = {}) {
   // Cœur : une source lumineuse blanche, fixe, au centre ; des fibres partent vers chaque région
   const gCoeur = new BufferGeometry();
   const cc = REGIONS.priorites.centre;
-  const halos = [[1.1, 0.1, [0.45, 0.65, 1.0]], [0.62, 0.2, [0.6, 0.8, 1.0]], [0.3, 0.45, [0.85, 0.94, 1.0]], [0.12, 0.8, [1, 1, 1]], [0.05, 1.0, [1, 1, 1]]];
+  const halos = [[2.2, 0.14, [1.0, 0.6, 0.18]], [1.3, 0.26, [1.0, 0.76, 0.32]], [0.6, 0.34, [1.0, 0.86, 0.5]], [0.3, 0.6, [1.0, 0.95, 0.75]], [0.12, 1.0, [1, 1, 1]]];
   gCoeur.setAttribute('position', new Float32BufferAttribute(halos.flatMap(() => cc), 3));
-  gCoeur.setAttribute('aTaille', new Float32BufferAttribute(halos.map((h) => h[0] * 0.8), 1));
+  gCoeur.setAttribute('aTaille', new Float32BufferAttribute(halos.map((h) => h[0] * 0.7), 1));
   gCoeur.setAttribute('aCouleur', new Float32BufferAttribute(halos.flatMap((h) => h[2]), 3));
   gCoeur.setAttribute('aAlpha', new Float32BufferAttribute(halos.map((h) => h[1]), 1));
   const coeur = new Points(gCoeur, matLueur); coeur.frustumCulled = false;
@@ -415,7 +414,7 @@ export function creer(conteneur, options = {}) {
       { const t = Math.tan((camera.fov * Math.PI) / 360); distC = Math.max(etat.focus === 'priorites' ? 1.1 : 0.7, 0) / t / Math.min(1, camera.aspect * 1.1); }
     } else {
       cibleC.set(0, 0, 0);
-      { const t = Math.tan((camera.fov * Math.PI) / 360); distC = Math.max(1.3 / (t * camera.aspect), 0.9 / t) * 1.05 * (camera.aspect < 0.9 ? 0.74 : 1); }
+      { const t = Math.tan((camera.fov * Math.PI) / 360); distC = Math.max(1.12 / (t * camera.aspect), 0.8 / t) * 1.05 * (camera.aspect < 0.9 ? 0.74 : 1); }
       yawC = (reduit ? 0 : Math.sin(temps * 0.13) * 0.55) + manuel; pitchC = 0.14 + (reduit ? 0 : Math.sin(temps * 0.09) * 0.05);
     }
     placerCamera(reduit ? 1 : k);

@@ -17,7 +17,7 @@ const VUES = [
   ['tableau', 'Tableau'], ['en_cours', 'En cours'], ['a_verifier', 'À vérifier'], ['calendrier', 'Calendrier'],
   ['statistiques', 'Statistiques'], ['newsletters', 'Newsletters'], ['termine', 'Terminé'], ['evolution', 'Évolution'],
 ];
-const COULEURS = { priorites: '#d7f6ff', paiements: '#5aa2ff', rdv: '#4fe0b0', infos: '#a98bff', colis: '#55c7e6', verifier: '#f070d0',
+const COULEURS = { priorites: '#ffe6a0', paiements: '#5aa2ff', rdv: '#4fe0b0', infos: '#a98bff', colis: '#55c7e6', verifier: '#f070d0',
   a_verifier: '#f070d0', en_cours: '#ffb86b', calendrier: '#4fe0b0', statistiques: '#5aa2ff', newsletters: '#a98bff', termine: '#8fa3bd', evolution: '#f070d0' };
 // Région du cerveau survolée par la caméra quand on ouvre une page
 const REGION_VUE = { en_cours: 'priorites', a_verifier: 'verifier', calendrier: 'rdv', statistiques: 'paiements', newsletters: 'infos', evolution: 'verifier' };

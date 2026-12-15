@@ -661,9 +661,10 @@ function majScene() {
 
 
 // Vue d'ensemble : un tableau de bord avec l'essentiel (agenda, à traiter, paiements, colis)
-function miniLigne(zone, niv, titre, sous, droite = '') {
-  return `<button class="mini-ligne niv-${niv}" data-zone="${zone}"><span class="barre-niv" aria-hidden="true"></span>
-    <span class="ml-corps"><span class="ml-titre">${e(titre)}</span><span class="ml-sous">${e(sous)}</span></span>${droite ? `<span class="ml-droite">${e(droite)}</span>` : ''}</button>`;
+function miniLigne(zone, niv, titre, sous, droite = '', chip = false) {
+  const puce = chip && niv >= 1 ? `<span class="tag niv-${niv}">${NIVEAU_LIBELLE[niv]}</span>` : '';
+  return `<button class="mini-ligne niv-${niv}" data-zone="${zone}">
+    <span class="ml-corps"><span class="ml-titre">${e(titre)}</span><span class="ml-sous">${e(sous)}</span></span>${droite ? `<span class="ml-droite">${e(droite)}</span>` : ''}${puce}</button>`;
 }
 function carteDash(zone, titre, nombre, contenu, pied = '') {
   return `<section class="carte-dash" style="--c:${COULEURS[zone]}" data-anim="d-${zone}">
@@ -680,8 +681,8 @@ function vueApercu() {
   const colis = parType(liste, 'colis');
   const jourLib = (d) => jourDe(d)?.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }) || '';
   const agenda = rdvs.slice(0, 4).map((x) => miniLigne('rdv', niveauDe(x), x.titre, `${jourLib(x.date_debut)} · ${x.lieu || 'Lieu non précisé'}`, heure(x.date_debut))).join('');
-  const aTraiter = prio.slice(0, 5).map((x) => miniLigne('priorites', niveauDe(x), x.titre, NIVEAU_LIBELLE[niveauDe(x)] + (x.raison ? ' · ' + x.raison : ''), x.montant ? euros(x.montant) : '')).join('');
-  const aPayer = pay.slice(0, 4).map((x) => miniLigne('paiements', niveauDe(x), x.titre, `${x.expediteur || ''} · ${compte(x.echeance)}`, x.montant ? euros(x.montant) : '')).join('');
+  const aTraiter = prio.slice(0, 5).map((x) => miniLigne('priorites', niveauDe(x), x.titre, x.raison || TYPES[x.type]?.label || '', x.montant ? euros(x.montant) : '', true)).join('');
+  const aPayer = pay.slice(0, 4).map((x) => miniLigne('paiements', niveauDe(x), x.titre, `${x.expediteur || ''} · ${compte(x.echeance)}`, x.montant ? euros(x.montant) : '', true)).join('');
   const enCours = colis.slice(0, 4).map((x) => miniLigne('colis', niveauDe(x), x.titre, `${x.transporteur || ''} · ${STATUT_COLIS[x.statut_colis] || 'En cours'}`)).join('');
   const mois = majuscule(new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }));
   return `<div class="dash">

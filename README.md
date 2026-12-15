@@ -17,7 +17,8 @@ npm run build
 |---|---|
 | `src/agent/` | Noyau : choix des skills (`skills.ts`), boucle (`agent.ts`), fournisseurs hors-ligne/Claude (`providers.ts`), auto-évolution (`evolution.ts`) |
 | `src/connectors/` | Branchements mails / agenda (données de démo aujourd'hui, Gmail/Outlook à brancher) |
-| `src/views/` | Écrans : Aujourd'hui, Jarvis (chat), Tâches, Skills |
+| `src/brain/` | Visuel « cerveau » : layout du graphe (`layout.ts`, testé) et rendu animé (`Brain.tsx`) |
+| `src/views/` | Écrans : Cerveau (carte animée des connexions), Aujourd'hui, Jarvis (chat), Tâches, Skills |
 | `skills/<catégorie>/<nom>/SKILL.md` | Les compétences de l'agent, classées. `skills/INDEX.md` est généré |
 | `scripts/build-skills-index.mjs` | Valide les skills et génère l'index (`INDEX.md` + `src/generated/skills.json`) |
 

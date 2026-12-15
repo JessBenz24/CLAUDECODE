@@ -2,12 +2,14 @@ import { useCallback, useState } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
 import { usePersisted } from "./agent/store";
 import type { Message, SkillProposal, Task } from "./agent/types";
+import { BrainView } from "./views/BrainView";
 import { Today } from "./views/Today";
 import { Chat } from "./views/Chat";
 import { Tasks } from "./views/Tasks";
 import { Skills } from "./views/Skills";
 
 const tabs = [
+  { id: "brain", label: "Cerveau", icon: "✺" },
   { id: "today", label: "Aujourd'hui", icon: "◉" },
   { id: "chat", label: "Jarvis", icon: "✦" },
   { id: "tasks", label: "Tâches", icon: "☑" },
@@ -16,7 +18,7 @@ const tabs = [
 type Tab = (typeof tabs)[number]["id"];
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>("today");
+  const [tab, setTab] = useState<Tab>("brain");
   const [tasks, setTasks] = usePersisted<Task[]>("tasks", [
     { id: "seed1", title: "Valider le devis de Camille", done: false, source: "mail", createdAt: Date.now() },
     { id: "seed2", title: "Préparer le point d'équipe", done: false, source: "agenda", createdAt: Date.now() },
@@ -47,6 +49,7 @@ export default function App() {
         <main>
           <AnimatePresence mode="wait">
             <motion.section key={tab} className="view" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.22 }}>
+              {tab === "brain" && <BrainView tasks={tasks} go={setTab} />}
               {tab === "today" && <Today tasks={tasks} setTasks={setTasks} goChat={() => setTab("chat")} />}
               {tab === "chat" && <Chat messages={messages} setMessages={setMessages} tasks={tasks} addTask={addTask} apiKey={apiKey} proposals={proposals} setProposals={setProposals} />}
               {tab === "tasks" && <Tasks tasks={tasks} setTasks={setTasks} addTask={addTask} />}

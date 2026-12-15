@@ -87,7 +87,7 @@ code { background: var(--bg2); padding: 2px 6px; border-radius: 6px; font-size: 
   .shell { grid-template-columns: 1fr; }
   .nav { position: fixed; bottom: 0; left: 0; right: 0; top: auto; height: auto; z-index: 5; padding: 8px; border: 0; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(14px); }
   .brand { display: none; }
-  nav { grid-template-columns: repeat(4, 1fr); }
+  nav { grid-template-columns: repeat(5, 1fr); }
   .tab { flex-direction: column; gap: 2px; padding: 8px 4px; font-size: 12px; align-items: center; }
   main { padding-bottom: 96px; }
   .grid { grid-template-columns: 1fr; }
@@ -95,3 +95,12 @@ code { background: var(--bg2); padding: 2px 6px; border-radius: 6px; font-size: 
   .msg { max-width: 90%; }
 }
 @media (prefers-reduced-motion: reduce) { .orb, .typing i { animation: none; } }
+
+.brain { position: relative; background: radial-gradient(ellipse at center, color-mix(in srgb, var(--accent2) 10%, transparent), transparent 70%); border: 1px solid var(--line); border-radius: 24px; padding: 8px; }
+.brain svg { width: 100%; height: auto; display: block; overflow: visible; }
+.brain g[role="button"] { outline: none; }
+.blabel { fill: var(--text); font: 600 14px "Red Hat Display", sans-serif; pointer-events: none; }
+.bcount { fill: var(--text); font: 700 13px "Red Hat Display", sans-serif; pointer-events: none; }
+.brain-info { min-height: 44px; display: flex; align-items: center; justify-content: center; padding: 8px 12px 12px; text-align: center; }
+.dotc { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; }
+@media (max-width: 760px) { .blabel { font-size: 26px; } .bcount { font-size: 22px; } }

@@ -1,3 +1,10 @@
 node_modules
 dist
 *.log
+__pycache__/
+*.pyc
+.venv/
+jarvis/donnees/
+jarvis/regles_apprises.txt
+jarvis/jeton_microsoft.bin
+.pytest_cache/

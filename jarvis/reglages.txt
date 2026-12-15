@@ -1,0 +1,79 @@
+# ===================================================================
+#  Réglages de Jarvis
+#  Format : CLE=valeur. Les lignes qui commencent par # sont des commentaires.
+#  Après modification, relancez Jarvis.
+# ===================================================================
+
+# Identifiant d'application Microsoft (étape « Déclarer l'application », voir LISEZMOI.md)
+MICROSOFT_CLIENT_ID=
+
+# Clé API Claude (console.anthropic.com). Sans clé, Jarvis fonctionne en mode simple.
+CLAUDE_API_KEY=
+
+# oui = données fictives pour découvrir l'interface. non = vraie boîte mail.
+MODE_DEMO=oui
+
+# Toutes les combien de minutes Jarvis relit les mails
+FREQUENCE_MINUTES=30
+
+# Au premier lancement, nombre de jours de mails à lire
+JOURS_HISTORIQUE=14
+
+# oui = lire aussi l'onglet « Autres » (Focused Inbox), où peuvent arriver des factures
+LIRE_ONGLET_AUTRES=non
+
+# oui = analyser les pièces jointes PDF et images (4 Mo maximum, 2 par mail)
+ANALYSER_PIECES_JOINTES=oui
+
+# oui = ajouter des catégories « Jarvis · ... » aux mails dans Outlook
+CATEGORIES_OUTLOOK=oui
+
+# oui = marquer les pubs comme lues dans Outlook
+MARQUER_PUBS_LUES=oui
+
+# oui = déplacer les pubs dans un dossier « Jarvis – Pubs » (option non encore disponible)
+DEPLACER_PUBS=non
+
+# Sujet secret de l'application ntfy (alertes sur le téléphone). Vide = pas d'alerte téléphone.
+NTFY_SUJET=
+
+# Plage de silence : pas d'alerte entre SILENCE_DEBUT h et SILENCE_FIN h
+SILENCE_DEBUT=22
+SILENCE_FIN=7
+
+# Heure du résumé du matin
+HEURE_RESUME=07:30
+
+# Jours avant l'échéance où une facture passe en « à surveiller »
+JOURS_ALERTE_FACTURE=7
+
+# Jours sans réponse avant qu'un mail à répondre devienne « important »
+JOURS_SANS_REPONSE=3
+
+# Jours pendant lesquels les éléments terminés restent visibles dans l'onglet Terminé
+JOURS_HISTORIQUE_TERMINES=30
+
+# Modèle d'IA utilisé (Haiku = le moins cher)
+MODELE_IA=claude-haiku-5-5
+
+# Budget IA maximum par mois, en euros
+BUDGET_MENSUEL=20
+
+# Prix à vérifier sur la page des tarifs d'Anthropic, en dollars par million de jetons
+PRIX_ENTREE_PAR_MILLION=1
+PRIX_SORTIE_PAR_MILLION=5
+
+# Facultatif : clé gratuite « Suivi v2 » de La Poste (developer.laposte.fr)
+LAPOSTE_CLE_API=
+
+# Facultatif : votre adresse de départ, pour estimer la durée des trajets
+ADRESSE_DEPART=
+
+# oui = tableau de bord accessible depuis le téléphone en Wi-Fi (avec un jeton secret)
+ACCES_TELEPHONE=non
+
+# Fuseau horaire utilisé pour les rendez-vous ajoutés à l'agenda
+FUSEAU_OUTLOOK=Romance Standard Time
+
+# Port du tableau de bord sur votre ordinateur
+PORT=8765

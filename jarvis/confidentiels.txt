@@ -1,0 +1,43 @@
+# ===================================================================
+#  Expéditeurs CONFIDENTIELS : leurs mails ne sont JAMAIS envoyés à l'IA.
+#  Ils sont triés localement.
+#  - Une entrée avec un point (ex. gouv.fr) = le domaine doit se terminer par cette valeur.
+#  - Une entrée sans point (ex. banque) = ce mot doit apparaître dans l'adresse ou le nom.
+# ===================================================================
+
+# Administrations
+gouv.fr
+impots
+dgfip
+francetravail
+france-travail
+pole-emploi
+caf.fr
+urssaf
+service-public
+msa.fr
+lassuranceretraite
+info-retraite
+
+# Banques
+credit-agricole
+ca-
+labanquepostale
+bnpparibas
+societegenerale
+lcl.fr
+caisse-epargne
+banquepopulaire
+creditmutuel
+cic.fr
+boursorama
+boursobank
+fortuneo
+hellobank
+monabanq
+ing.fr
+revolut
+n26
+bforbank
+axa-banque
+banque

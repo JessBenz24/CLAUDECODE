@@ -1,0 +1,10 @@
+# ===================================================================
+#  Vos règles, en français courant. Jarvis les lit à chaque cycle, sans redémarrage.
+#  Les lignes qui commencent par # sont ignorées.
+# ===================================================================
+
+Les mails liés à la santé (médecin, hôpital, laboratoire, pharmacie, mutuelle, Ameli, Doctolib) sont toujours importants.
+Les factures sont toujours importantes.
+
+# Exemple (à décommenter si vous voulez) :
+# Les prélèvements automatiques de Free ne sont pas à payer : ne les mets pas dans « À payer ».

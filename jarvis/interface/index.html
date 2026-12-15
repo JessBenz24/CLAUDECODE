@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#030609">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Jarvis">
+  <title>Jarvis</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body data-vue="tableau">
+  <div class="fond-hud" aria-hidden="true">
+    <div class="halo-fond a"></div>
+    <div class="halo-fond b"></div>
+    <div class="halo-fond c"></div>
+  </div>
+
+  <header class="entete">
+    <div class="marque"><span class="orbe-mini" aria-hidden="true"></span><span>JARVIS</span>
+      <span class="sous-titre">Surveillance de boîte mail</span></div>
+    <nav class="onglets onglets-haut" id="onglets-haut" aria-label="Rubriques"></nav>
+    <a class="bouton" href="/cerveau.html">Vue cerveau</a>
+    <div class="actions-entete">
+      <input id="recherche" class="recherche" type="search" placeholder="Rechercher  ( / )" aria-label="Rechercher">
+      <button class="bouton-icone" id="btn-ajout" title="Ajouter un élément" aria-label="Ajouter">+</button>
+      <button class="bouton-icone" id="btn-alertes" title="Activer les alertes du navigateur" aria-label="Alertes">&#9737;</button>
+      <button class="bouton" id="btn-actualiser">Actualiser</button>
+    </div>
+  </header>
+
+  <div class="statut" id="statut"></div>
+  <div class="bandeau" id="bandeau-demo" hidden>
+    <span>Mode démonstration : données fictives.</span>
+    <button class="bouton petit" id="btn-quitter-demo">Passer en mode réel</button>
+  </div>
+
+  <main id="principal" class="principal" aria-live="polite"></main>
+
+  <nav class="barre-bas" id="barre-bas" aria-label="Navigation"></nav>
+
+  <div class="fond-fenetre" id="fond-fenetre" hidden>
+    <div class="fenetre cadre" role="dialog" aria-modal="true" aria-labelledby="fenetre-titre">
+      <div class="fenetre-entete">
+        <h2 id="fenetre-titre"></h2>
+        <button class="bouton-icone" id="fenetre-fermer" aria-label="Fermer">&times;</button>
+      </div>
+      <div id="fenetre-contenu"></div>
+    </div>
+  </div>
+
+  <svg class="liaison" id="liaison" aria-hidden="true" hidden>
+    <path id="liaison-trait"></path>
+    <path class="flux" id="liaison-flux"></path>
+    <circle id="liaison-point" r="3.5"></circle>
+  </svg>
+
+  <aside class="tiroir verre" id="tiroir" hidden aria-labelledby="tiroir-titre">
+    <div class="tiroir-tete">
+      <div>
+        <p class="tiroir-kicker" id="tiroir-kicker"></p>
+        <h2 id="tiroir-titre"></h2>
+      </div>
+      <button class="bouton-icone" data-tiroir-fermer aria-label="Fermer le détail">&times;</button>
+    </div>
+    <div class="liste-hud tiroir-corps" id="tiroir-corps"></div>
+  </aside>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script src="/vendor/gsap.min.js"></script>
+  <script src="/app.js"></script>
+  <script src="/jarvis-voix.js"></script>
+</body>
+</html>

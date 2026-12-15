@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis · Cerveau</title>
+<link rel="icon" href="/icone.svg">
+<style>
+  /* ============================================================
+     Système visuel unique
+     - Deux familles seulement : Bahnschrift (titres et grands chiffres) et Inter (tout le reste)
+     - Une échelle typographique : 12 · 14 · 16 · 20 · 28 · 44 · 72
+     - Un seul accent (citron) ; les couleurs d'alerte ne servent qu'aux tâches urgentes
+     - Mouvement : trois courbes seulement, durées de 240 à 900 ms
+     ============================================================ */
+  @font-face { font-family: "Inter Jarvis"; src: url("/fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  :root {
+    --papier: #ecebe6;
+    --carte: #fbfbf8;
+    --encre: #0e0f12;
+    --encre-2: #5a5f69;
+    --encre-3: #9ba0a9;
+    --filet: rgba(14, 15, 18, 0.09);
+    --citron: #d7ff4a;
+    --urgent: #e5484d;
+    --important: #f5821f;
+    --a-surveiller: #e0a800;
+    --display: Bahnschrift, "Arial Narrow", "Inter Jarvis", sans-serif;
+    --texte: "Inter Jarvis", "Segoe UI", system-ui, sans-serif;
+    --ease-sortie: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-douce: cubic-bezier(0.43, 0.195, 0.02, 1);
+    --ease-mixte: cubic-bezier(0.65, 0, 0.35, 1);
+    --relief: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 1px 2px rgba(14, 15, 18, 0.06), 0 22px 44px -22px rgba(14, 15, 18, 0.32);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--papier); color: var(--encre); font-family: var(--texte); font-size: 14px; line-height: 1.5;
+    -webkit-font-smoothing: antialiased; font-feature-settings: "cv11", "ss01"; }
+  body { height: auto; }
+  button { font: inherit; color: inherit; }
+  a { color: inherit; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* Étiquette : toujours la même forme, petite, majuscules, espacée */
+  .etiquette { font-size: 12px; line-height: 1; letter-spacing: 0.08em; text-transform: uppercase; color: var(--encre-2); font-weight: 500; }
+
+  /* ---------- Scène fixe : cerveau, fond et cartes ---------- */
+  .scene { position: fixed; inset: 0; overflow: hidden; z-index: 1; }
+  .halo { position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.5; pointer-events: none; }
+  .halo.a { width: 52vw; height: 52vw; left: -14vw; top: -18vw; background: #e7ff9e; }
+  .halo.b { width: 40vw; height: 40vw; right: -12vw; bottom: -16vw; background: #d8e6ff; }
+  #reseau { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transform-origin: 50% 50%; }
+  .cartes { position: absolute; inset: 0; pointer-events: none; }
+
+  /* Carte : papier mat, relief net, lisibilité d'abord */
+  .carte { position: absolute; left: 0; top: 0; width: 232px; padding: 18px 18px 16px; border: 1px solid var(--filet); border-radius: 20px;
+    background: var(--carte); box-shadow: var(--relief); text-align: left; cursor: pointer; pointer-events: auto; will-change: transform;
+    transition: box-shadow 320ms var(--ease-sortie), background-color 200ms ease; }
+  .carte:hover { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 2px 4px rgba(14, 15, 18, 0.06), 0 34px 60px -24px rgba(14, 15, 18, 0.38); }
+  .carte:focus-visible { outline: 2px solid var(--encre); outline-offset: 3px; }
+  .carte .haut { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .carte .pastille { width: 7px; height: 7px; border-radius: 50%; background: var(--encre-3); flex: none; }
+  .carte.niv-1 .pastille { background: var(--a-surveiller); }
+  .carte.niv-2 .pastille { background: var(--important); }
+  .carte.niv-3 .pastille { background: var(--urgent); }
+  .carte .chiffre { display: block; margin: 16px 0 6px; font-family: var(--display); font-weight: 600; font-size: 44px; line-height: 1; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .carte .detail { display: block; font-size: 13px; color: var(--encre-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .carte .fleche { position: absolute; right: 14px; bottom: 14px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px;
+    background: var(--encre); color: var(--carte); transition: transform 360ms var(--ease-sortie); }
+  .carte:hover .fleche { transform: rotate(45deg); }
+  .carte.actif { background: var(--encre); color: var(--carte); }
+  .carte.actif .etiquette, .carte.actif .detail { color: rgba(251, 251, 248, 0.7); }
+  .carte.actif .fleche { background: var(--citron); color: var(--encre); }
+
+  /* ---------- Lancement ---------- */
+  .lancement { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; justify-content: space-between; padding: 28px 32px; background: var(--papier); }
+  .lancement { transition: opacity 600ms var(--ease-mixte), transform 700ms var(--ease-sortie); }
+  .lancement.sorti { pointer-events: none; opacity: 0; transform: translateY(-3vh); }
+  .lancement .haut, .lancement .bas { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; }
+  .titre { margin: 0; font-family: var(--display); font-weight: 600; font-size: clamp(64px, 15.5vw, 250px); line-height: 0.8; letter-spacing: -0.02em; text-transform: uppercase; white-space: nowrap; }
+  .mot { display: inline-block; overflow: hidden; vertical-align: top; }
+  .mot > span { display: inline-block; transform: translateY(105%); }
+  .compte { font-family: var(--display); font-weight: 500; font-size: 72px; line-height: 1; }
+  .compte small { font-size: 22px; color: var(--encre-3); margin-left: 4px; }
+
+  /* ---------- Boutons : pilule, verre pour les secondaires ---------- */
+  .bouton { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--filet);
+    background: rgba(251, 251, 248, 0.6); -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
+    font-size: 14px; font-weight: 500; cursor: pointer; text-decoration: none; white-space: nowrap;
+    transition: transform 240ms var(--ease-sortie), background-color 200ms ease, color 200ms ease; }
+  .bouton:hover { background: var(--carte); }
+  .bouton:active { transform: scale(0.97); }
+  .bouton:focus-visible { outline: 2px solid var(--encre); outline-offset: 3px; }
+  .bouton.plein { background: var(--encre); color: var(--carte); border-color: transparent; }
+  .bouton.plein:hover { background: #26282e; }
+  .bouton.petit { height: 32px; padding: 0 12px; font-size: 13px; }
+  .bouton:disabled { opacity: 0.35; cursor: default; transform: none; }
+
+  /* ---------- Barre supérieure : verre ---------- */
+  .barre { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 30; width: min(880px, calc(100vw - 28px)); height: 56px;
+    display: flex; align-items: center; gap: 18px; padding: 0 8px 0 22px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.7);
+    background: rgba(251, 251, 248, 0.55); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%);
+    box-shadow: 0 14px 30px -18px rgba(14, 15, 18, 0.3); }
+  .marque { font-family: var(--display); font-weight: 600; font-size: 20px; letter-spacing: 0.04em; }
+  .barre .etat { flex: 1; min-width: 0; font-size: 13px; color: var(--encre-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .barre .liens { display: flex; gap: 6px; }
+
+  /* ---------- Feuille des tâches ---------- */
+  .feuille { position: fixed; left: 0; right: 0; bottom: 0; height: 64vh; z-index: 20; background: var(--carte); border-radius: 28px 28px 0 0;
+    box-shadow: 0 -18px 50px -20px rgba(14, 15, 18, 0.35); display: flex; flex-direction: column; transform: translateY(100%); will-change: transform; }
+  .feuille .entete { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px 24px; padding: 28px 36px 16px; }
+  .feuille h2 { margin: 6px 0 0; font-family: var(--display); font-weight: 600; font-size: 44px; line-height: 1; letter-spacing: -0.01em; white-space: nowrap; }
+  .feuille .outils { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .filtre { height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--filet); background: transparent; font-size: 13px; cursor: pointer; }
+  .filtre[aria-pressed="true"] { background: var(--encre); color: var(--carte); border-color: transparent; }
+  .liste { flex: 1; min-height: 0; overflow-y: auto; padding: 0 36px 36px; overscroll-behavior: contain; }
+  .groupe { margin-top: 22px; }
+  .groupe > .etiquette { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .groupe > .etiquette::after { content: ""; flex: 1; height: 1px; background: var(--filet); }
+  .tache { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--filet); transition: opacity 260ms ease, transform 260ms var(--ease-sortie); }
+  .tache.sort { opacity: 0; transform: translateX(16px); }
+  .tache .titre-t { font-size: 16px; font-weight: 600; line-height: 1.35; }
+  .tache .sous { font-size: 13px; color: var(--encre-2); margin-top: 3px; }
+  .tache .droite { display: flex; align-items: center; gap: 16px; }
+  .tache .montant { font-family: var(--display); font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; min-width: 96px; text-align: right; }
+  .tache .niv-texte-3 { color: var(--urgent); }
+  .vide { padding: 40px 0; color: var(--encre-2); font-size: 16px; }
+  .voir-tout { margin: 18px 0 0; }
+
+  /* ---------- Mouvement ---------- */
+  @media (prefers-reduced-motion: reduce) { .halo { filter: none; } }
+  @media (max-width: 900px) {
+    .carte { width: 170px; padding: 14px; }
+    .carte .chiffre { font-size: 34px; }
+    .feuille { height: 72vh; }
+    .feuille .entete { padding: 22px 20px 12px; }
+    .liste { padding: 0 20px 28px; }
+    .feuille h2 { font-size: 34px; }
+    .barre .liens .bouton:not(.plein) { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="scene" id="scene" aria-hidden="true">
+  <span class="halo a"></span><span class="halo b"></span>
+  <canvas id="reseau"></canvas>
+  <div class="cartes" id="cartes"></div>
+</div>
+
+<header class="barre" id="barre">
+  <span class="marque">JARVIS</span>
+  <span class="etat" id="etat">Chargement…</span>
+  <div class="liens">
+    <button class="bouton" id="actualiser">Actualiser</button>
+    <a class="bouton" href="/">Vue détaillée</a>
+  </div>
+</header>
+
+<!-- Défilement : la scène reste fixe, la feuille monte par-dessus le cerveau -->
+<div id="defil" style="height: 340vh" aria-hidden="true"></div>
+
+<section class="feuille" id="feuille" aria-labelledby="titre-taches">
+  <div class="entete">
+    <div>
+      <p class="etiquette" id="compte-taches">—</p>
+      <h2 id="titre-taches">Mes tâches</h2>
+    </div>
+    <div class="outils" id="filtres" role="group" aria-label="Filtrer par rubrique"></div>
+  </div>
+  <div class="liste" id="liste"></div>
+</section>
+
+<div class="lancement" id="lancement">
+  <div class="haut">
+    <p class="etiquette">Jarvis · Surveillance de boîte mail</p>
+    <p class="etiquette" id="date"></p>
+  </div>
+  <h1 class="titre" id="titre" aria-label="Cerveau"></h1>
+  <div class="bas">
+    <p class="etiquette" style="max-width: 280px; line-height: 1.5">Vos mails, triés et compris.<br>Défilez pour voir vos tâches.</p>
+    <div style="display: flex; align-items: flex-end; gap: 22px">
+      <div class="compte num" aria-live="polite"><span id="compte">0</span><small>%</small></div>
+      <button class="bouton plein" id="entrer" disabled style="height: 48px; padding: 0 26px; font-size: 15px">Entrer</button>
+    </div>
+  </div>
+</div>
+
+<script src="/vendor/gsap.min.js"></script>
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const reduire = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const euros = (v) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(Number(v) || 0);
+  const e = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const sortie = (t) => 1 - Math.pow(1 - clamp(t), 3);          // ease-out cubique
+  const mixte = (t) => { t = clamp(t); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+
+  // ---------- Données ----------
+  let D = null;
+  const RUBRIQUES = [
+    { id: 'taches', nom: 'À traiter', filtre: (x) => x.niveau >= 1 },
+    { id: 'mails', nom: 'Mails', filtre: (x) => x.type === 'a_repondre' },
+    { id: 'rdv', nom: 'Rendez-vous', filtre: (x) => x.type === 'rendez_vous' },
+    { id: 'paiements', nom: 'Paiements', filtre: (x) => x.type === 'paiement' },
+    { id: 'infos', nom: 'Infos', filtre: (x) => x.type === 'information' },
+    { id: 'colis', nom: 'Colis', filtre: (x) => x.type === 'colis' },
+  ];
+  const NOM_TYPE = { paiement: 'Paiement', rendez_vous: 'Rendez-vous', colis: 'Colis', a_repondre: 'Mail', information: 'Information', abonnement: 'Abonnement', remboursement: 'Remboursement' };
+  const actifs = () => (D?.elements || []).filter((x) => x.statut === 'actif');
+  const rubriqueDe = (x) => RUBRIQUES.find((r) => r.id !== 'taches' && r.filtre(x)) || RUBRIQUES[0];
+  const tri = (a, b) => (b.niveau || 0) - (a.niveau || 0) || String(a.echeance || a.date_debut || '').localeCompare(String(b.echeance || b.date_debut || ''));
+  let filtre = null;
+
+  function montantOuNombre(x) {
+    if (x.montant) return euros(x.montant);
+    if (x.date_debut) return new Date(x.date_debut).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h');
+    return '';
+  }
+
+  // ---------- Cartes ----------
+  const cartesEl = $('#cartes');
+  const cartes = [];
+  function construireCartes() {
+    cartesEl.innerHTML = '';
+    cartes.length = 0;
+    RUBRIQUES.forEach((r, i) => {
+      const items = actifs().filter(r.filtre).sort(tri);
+      const niv = items.reduce((m, x) => Math.max(m, x.niveau || 0), 0);
+      let valeur, detail;
+      if (r.id === 'paiements') { valeur = euros(items.reduce((t, x) => t + (Number(x.montant) || 0), 0)); detail = `${items.length} à payer`; }
+      else { valeur = String(items.length); detail = items[0] ? items[0].titre : 'Rien pour le moment'; }
+      const b = document.createElement('button');
+      b.className = `carte niv-${niv}`;
+      b.dataset.id = r.id;
+      b.innerHTML = `<span class="haut"><span class="etiquette">${e(r.nom)}</span><span class="pastille"></span></span>
+        <span class="chiffre num">${e(valeur)}</span><span class="detail">${e(detail)}</span><span class="fleche" aria-hidden="true">↗</span>`;
+      b.addEventListener('click', () => choisir(r.id));
+      cartesEl.appendChild(b);
+      cartes.push({ el: b, r, i, w: 232, h: 0 });
+    });
+    if (filtre !== null) cartes.forEach((c) => c.el.classList.toggle('actif', c.r.id === filtre));
+    mesurer();
+    positionner();
+  }
+
+  // ---------- Feuille de tâches ----------
+  function rendreFiltres() {
+    $('#filtres').innerHTML = RUBRIQUES.map((r) => {
+      const n = actifs().filter(r.filtre).length;
+      return `<button class="filtre" data-id="${r.id}" aria-pressed="${filtre === r.id}">${e(r.nom)} · ${n}</button>`;
+    }).join('') + `<button class="filtre" data-id="" aria-pressed="${filtre === null}">Tout</button>`;
+  }
+  function rendreListe() {
+    const liste = $('#liste');
+    const items = actifs().filter((x) => (filtre ? rubriqueDe(x).id === filtre : true)).sort(tri);
+    $('#compte-taches').textContent = `${items.length} ${items.length > 1 ? 'éléments' : 'élément'} à traiter`;
+    if (!items.length) { liste.innerHTML = '<p class="vide">Rien à traiter pour le moment.</p>'; return; }
+    const groupes = [
+      ['Urgent', items.filter((x) => (x.niveau || 0) >= 2)],
+      ['À suivre', items.filter((x) => (x.niveau || 0) === 1)],
+      ['Plus tard', items.filter((x) => !(x.niveau >= 1))],
+    ];
+    liste.innerHTML = groupes.filter(([, g]) => g.length).map(([titre, g]) => `
+      <div class="groupe">
+        <p class="etiquette">${titre} · ${g.length}</p>
+        ${g.map((x) => `
+          <article class="tache" data-id="${x.id}">
+            <div>
+              <div class="titre-t">${e(x.titre)}</div>
+              <div class="sous">${e(NOM_TYPE[x.type] || '')}${x.expediteur ? ' · ' + e(x.expediteur) : ''}${x.raison ? ' — ' + e(x.raison) : ''}</div>
+            </div>
+            <div class="droite">
+              <span class="montant num">${e(montantOuNombre(x))}</span>
+              <button class="bouton petit" data-act="${x.type === 'paiement' ? 'marquer_paye' : 'marquer_fait'}" data-id="${x.id}">${x.type === 'paiement' ? 'Payé' : 'Fait'}</button>
+            </div>
+          </article>`).join('')}
+      </div>`).join('');
+  }
+  function rafraichirTaches() { rendreFiltres(); rendreListe(); }
+
+  function choisir(id) {
+    filtre = filtre === id ? null : id;
+    cartes.forEach((c) => c.el.classList.toggle('actif', c.r.id === filtre));
+    rafraichirTaches();
+    const max = defil.offsetHeight - window.innerHeight;
+    if (window.scrollY < max * 0.8) window.scrollTo({ top: max * 0.9, behavior: 'smooth' });
+  }
+
+  $('#filtres').addEventListener('click', (ev) => {
+    const b = ev.target.closest('.filtre');
+    if (!b) return;
+    filtre = b.dataset.id || null;
+    cartes.forEach((c) => c.el.classList.toggle('actif', c.r.id === filtre));
+    rafraichirTaches();
+  });
+
+  // Action sur une tâche : envoi au serveur, puis la ligne disparaît
+  $('#liste').addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-act]');
+    if (!b) return;
+    const ligne = b.closest('.tache');
+    b.disabled = true;
+    try {
+      await fetch('/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: b.dataset.act, id: Number(b.dataset.id) }) });
+      ligne.classList.add('sort');
+      setTimeout(() => { charger(); }, 260);
+    } catch (err) { b.disabled = false; $('#etat').textContent = 'Action impossible : ' + err.message; }
+  });
+
+  // ---------- Chargement ----------
+  async function charger() {
+    try {
+      D = await (await fetch('/api/donnees')).json();
+      $('#etat').textContent = D.statut?.texte || D.synthese || '';
+    } catch (err) {
+      $('#etat').textContent = 'Impossible de joindre Jarvis';
+    }
+    construireCartes();
+    rafraichirTaches();
+  }
+  $('#actualiser').addEventListener('click', async () => {
+    $('#etat').textContent = 'Vérification…';
+    await fetch('/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'actualiser' }) }).catch(() => {});
+    charger();
+  });
+
+  // ---------- Cerveau : réseau sur canvas ----------
+  const canvas = $('#reseau');
+  const ctx = canvas.getContext('2d');
+  let W = 0, H = 0, R = 0, noeuds = [], liens = [], pulses = [], dernier = 0, raf = 0;
+  const INK = '14, 15, 18', RED = '229, 72, 77', ORANGE = '245, 130, 31';
+  let urgents = 0;
+
+  function dimensionner() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    R = Math.min(W * 0.36, H * 0.42);
+    const n = Math.round(clamp((W * H) / 6000, 140, 230));
+    noeuds = [];
+    while (noeuds.length < n) {
+      const x = (Math.random() * 2 - 1), y = (Math.random() * 2 - 1);
+      if (x * x + y * y > 1) continue;
+      if (Math.abs(x) < 0.03) continue;                    // scissure
+      noeuds.push({ u: x, v: y, px: 0, py: 0, vx: (Math.random() - 0.5) * 0.0009, vy: (Math.random() - 0.5) * 0.0009,
+        relais: noeuds.length % 7 === 0, r: 1.2 + Math.random() * 0.9 });
+    }
+    // Les premiers neurones représentent les tâches urgentes
+    noeuds.forEach((n, i) => { n.urgent = i < Math.min(18, urgents * 2); });
+  }
+  // Contour de cerveau : deux lobes, légèrement plus large en haut
+  function contour(cx, cy, rr) {
+    ctx.beginPath();
+    for (let k = 0; k <= 120; k++) {
+      const t = (k / 120) * Math.PI * 2;
+      const bomb = 1 + 0.05 * Math.sin(3 * t) + 0.03 * Math.sin(7 * t);
+      const x = Math.cos(t) * rr * bomb * 0.92;
+      const y = Math.sin(t) * rr * bomb * (Math.sin(t) < 0 ? 0.86 : 0.78);
+      k ? ctx.lineTo(cx + x, cy + y) : ctx.moveTo(cx + x, cy + y);
+    }
+    ctx.closePath();
+  }
+
+  let echelle = 1, ancreY = 0.5, decalageX = 0;
+  function avancer(t) {
+    for (const n of noeuds) {
+      n.u += n.vx * t; n.v += n.vy * t;
+      if (Math.abs(n.u) > 1 || n.u * n.u + n.v * n.v > 1) { n.vx *= -1; n.vy *= -1; }
+    }
+    const cx = W / 2 + decalageX, cy = H * ancreY;
+    for (const n of noeuds) { n.px = cx + n.u * R * echelle * 0.95; n.py = cy + n.v * R * echelle * 0.9; }
+    liens = [];
+    const lmax = R * 0.22 * echelle + 26;
+    for (let i = 0; i < noeuds.length; i++) for (let j = i + 1; j < noeuds.length; j++) {
+      const d = Math.hypot(noeuds[i].px - noeuds[j].px, noeuds[i].py - noeuds[j].py);
+      if (d < lmax) liens.push([i, j, 1 - d / lmax]);
+    }
+    if (liens.length && pulses.length < 36 && Math.random() < 0.18 * t) {
+      const [i, j] = liens[(Math.random() * liens.length) | 0];
+      pulses.push({ i, j, p: 0, v: 0.008 + Math.random() * 0.01, sens: Math.random() < 0.5, rouge: noeuds[i].urgent });
+    }
+    pulses = pulses.filter((p) => (p.p += p.v * t) < 1);
+  }
+  function dessiner() {
+    ctx.clearRect(0, 0, W, H);
+    const cx = W / 2 + decalageX, cy = H * ancreY;
+    // Contour discret : le cerveau reste reconnaissable
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = `rgba(${INK}, 0.07)`;
+    contour(cx, cy, R * echelle);
+    ctx.stroke();
+    ctx.lineWidth = 0.7;
+    for (const [i, j, f] of liens) {
+      const a = noeuds[i], b = noeuds[j];
+      const rouge = a.urgent || b.urgent;
+      ctx.strokeStyle = rouge ? `rgba(${RED}, ${(f * 0.5).toFixed(3)})` : `rgba(${INK}, ${(f * 0.2).toFixed(3)})`;
+      ctx.beginPath(); ctx.moveTo(a.px, a.py); ctx.lineTo(b.px, b.py); ctx.stroke();
+    }
+    for (const p of pulses) {
+      const a = noeuds[p.i], b = noeuds[p.j];
+      const t = p.sens ? p.p : 1 - p.p;
+      const x = a.px + (b.px - a.px) * t, y = a.py + (b.py - a.py) * t;
+      const c = p.rouge ? RED : INK;
+      ctx.fillStyle = `rgba(${c}, 0.85)`;
+      ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const n of noeuds) {
+      if (n.urgent) {
+        ctx.fillStyle = `rgba(${RED}, 0.14)`;
+        ctx.beginPath(); ctx.arc(n.px, n.py, n.r * 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = `rgba(${RED}, 0.95)`;
+      } else {
+        ctx.fillStyle = n.relais ? `rgba(${INK}, 0.75)` : `rgba(${INK}, 0.38)`;
+      }
+      ctx.beginPath(); ctx.arc(n.px, n.py, n.urgent ? n.r * 1.4 : n.r * (n.relais ? 1.4 : 1), 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  function boucle(t) {
+    const d = dernier ? Math.min(3, (t - dernier) / 16.7) : 1;
+    dernier = t;
+    if (!document.hidden) { avancer(d); dessiner(); }
+    raf = requestAnimationFrame(boucle);
+  }
+  dimensionner();
+  avancer(1); dessiner();
+  if (!reduire) raf = requestAnimationFrame(boucle);
+  window.addEventListener('resize', () => { dimensionner(); positionner(); });
+
+  // ---------- Défilement : cartes, cerveau et feuille liés à la position ----------
+  const defil = $('#defil');
+  const feuille = $('#feuille');
+  const titreEl = $('#titre');
+
+  function mesurer() {
+    cartes.forEach((c) => { c.h = c.el.offsetHeight || 130; });
+  }
+  // Positions au repos (en vue d'accueil) : anneau autour du cerveau.
+  function repos(i, n) {
+    const a = -Math.PI / 2 + (i / n) * Math.PI * 2 + 0.2;
+    const rx = Math.min(W * 0.36, 520), ry = Math.min(H * 0.36, 300);
+    return { x: W / 2 + Math.cos(a) * rx, y: H * 0.5 + Math.sin(a) * ry };
+  }
+  // Position finale : une rangée de cartes, au-dessus de la feuille
+  // Le centre de chaque carte, et l'échelle qui permet à toute la rangée de tenir à l'écran
+  function final(i, n) {
+    const sc = clamp((W - 48) / (n * 232 + (n - 1) * 14), 0.5, 0.9);
+    return { x: W / 2 + (i - (n - 1) / 2) * (232 + 14) * sc, y: H * 0.255, s: sc };
+  }
+
+  let p = 0;
+  function positionner() {
+    const max = defil.offsetHeight - window.innerHeight;
+    p = max > 0 ? clamp(window.scrollY / max) : 0;
+    const n = cartes.length || 6;
+    // 1) Cartes : elles glissent de l'anneau vers la rangée, avec un léger décalage
+    cartes.forEach((c) => {
+      const t = mixte(clamp((p - c.i * 0.035) / 0.55));
+      const a = repos(c.i, n), b = final(c.i, n);
+      const x = lerp(a.x, b.x, t), y = lerp(a.y, b.y, t);
+      const s = lerp(1, b.s, t);
+      c.el.style.transform = `translate3d(${(x - 116).toFixed(1)}px, ${(y - c.h / 2).toFixed(1)}px, 0) scale(${s.toFixed(3)})`;
+      c.el.style.zIndex = String(10 + Math.round(t * 5));
+    });
+    // 2) Cerveau : il recule, descend et s'estompe quand la feuille monte
+    const r = mixte(clamp(p / 0.7));
+    echelle = lerp(1, 0.6, r);
+    ancreY = lerp(0.5, 0.34, r);
+    canvas.style.opacity = String(lerp(1, 0.35, mixte(clamp((p - 0.3) / 0.5))));
+    // 3) Feuille : elle monte par-dessus le cerveau
+    const f = mixte(clamp((p - 0.35) / 0.5));
+    feuille.style.transform = `translate3d(0, ${lerp(100, 0, f).toFixed(2)}%, 0)`;
+    // 4) Titre d'accueil et lancement : ils s'effacent
+    titreEl.style.opacity = String(clamp(1 - p * 3));
+  }
+  window.addEventListener('scroll', () => requestAnimationFrame(positionner), { passive: true });
+
+  // ---------- Lancement ----------
+  const mots = 'Cerveau'.split('').map((c) => `<span class="mot"><span>${c}</span></span>`).join('');
+  titreEl.innerHTML = mots;
+  $('#date').textContent = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const compteur = { v: 0 };
+  const lettres = titreEl.querySelectorAll('.mot > span');
+  if (!reduire) {
+    gsap.to(lettres, { y: '0%', duration: 1.1, ease: 'power4.out', stagger: 0.05, delay: 0.1 });
+  } else {
+    gsap.set(lettres, { y: '0%' });
+  }
+  gsap.to(compteur, {
+    v: 100, duration: reduire ? 0 : 1.8, ease: 'power2.inOut',
+    onUpdate: () => { $('#compte').textContent = Math.round(compteur.v); },
+    onComplete: () => { $('#entrer').disabled = false; },
+  });
+
+  function entrer() {
+    if ($('#entrer').disabled) return;
+    $('#lancement').classList.add('sorti');
+    // Le voile se retire en CSS (transition), puis il n'occupe plus l'écran
+    setTimeout(() => { $('#lancement').style.display = 'none'; }, reduire ? 0 : 700);
+    if (!reduire) gsap.from('.carte', { opacity: 0, duration: 0.9, ease: 'power3.out', stagger: 0.06, delay: 0.3 });
+  }
+  $('#entrer').addEventListener('click', entrer);
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !$('#entrer').disabled) entrer(); });
+
+  // Premier passage : on charge les données, puis on relie le nombre d'urgences au cerveau
+  charger().then(() => { urgents = actifs().filter((x) => (x.niveau || 0) >= 2).length; dimensionner(); positionner(); });
+  setInterval(() => { charger(); }, 60000);
+  positionner();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "Jarvis",
+  "short_name": "Jarvis",
+  "description": "Votre assistant de boîte mail : paiements, rendez-vous, colis et urgences.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#11151c",
+  "theme_color": "#11151c",
+  "lang": "fr",
+  "icons": [
+    { "src": "/icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

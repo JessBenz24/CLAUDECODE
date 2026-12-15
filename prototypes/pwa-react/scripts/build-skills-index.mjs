@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync, statSy
 import { join } from "node:path";
 
 const root = new URL("..", import.meta.url).pathname;
-const skillsDir = join(root, "skills");
+const skillsDir = join(root, "../../skills");
 
 export function parseFrontmatter(text) {
   const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);

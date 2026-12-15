@@ -1,0 +1,1081 @@
+'use strict';
+/* Jarvis : tableau de bord en HUD. Pas de framework, pas de build. */
+
+const TYPES = {
+  paiement: { label: 'Paiement' },
+  remboursement: { label: 'Remboursement' },
+  abonnement: { label: 'Abonnement' },
+  rendez_vous: { label: 'Rendez-vous' },
+  colis: { label: 'Colis' },
+  a_repondre: { label: 'À répondre' },
+  information: { label: 'Information' },
+};
+const VUES = [
+  ['tableau', 'Tableau'], ['calendrier', 'Calendrier'], ['statistiques', 'Statistiques'],
+  ['newsletters', 'Newsletters'], ['termine', 'Terminé'],
+];
+const NIVEAU_LIBELLE = ['Normal', 'Surveiller', 'Important', 'Critique'];
+const STATUT_COLIS = {
+  commande: 'Commandé', expedie: 'Expédié', en_livraison: 'En livraison', point_relais: 'Point relais',
+  livre: 'Livré', probleme: 'Problème', retour: 'Retour',
+};
+const CATEGORIES_LIBELLES = {
+  paiement: 'À payer', rendez_vous: 'Rendez-vous', colis: 'Colis', a_repondre: 'À répondre',
+  remboursement: 'Remboursements', abonnement: 'Abonnements', information: 'Informations',
+  promotion: 'Pubs', confidentiel: 'Confidentiels', autre: 'Autres',
+};
+
+let D = null;              // dernières données reçues du serveur
+let vue = 'tableau';
+let filtre = '';
+let moisCal = new Date();
+let jourChoisi = iso(new Date());
+let timerConnexion = null;
+let dernierHtml = '';      // on ne réécrit la page que si son contenu change
+let bootFait = false;
+
+const $ = (s) => document.querySelector(s);
+const e = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norme = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const niveauDe = (el) => Number(el.niveau) || 0;
+
+function iso(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function euros(v) {
+  return (Number(v) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+}
+function jourDe(texte) {
+  return texte ? new Date(String(texte).slice(0, 10) + 'T00:00:00') : null;
+}
+function joursEntre(texte) {
+  const d = jourDe(texte);
+  if (!d) return null;
+  const auj = new Date(); auj.setHours(0, 0, 0, 0);
+  return Math.round((d - auj) / 86400000);
+}
+function compte(texte) {
+  const j = joursEntre(texte);
+  if (j === null) return '';
+  if (j < 0) return `retard ${-j} j`;
+  if (j === 0) return "aujourd'hui";
+  if (j === 1) return 'demain';
+  return `dans ${j} j`;
+}
+function dateCourte(texte) {
+  const d = jourDe(texte);
+  return d ? d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '';
+}
+function heure(texte) {
+  return texte && texte.length > 10 ? texte.slice(11, 16).replace(':', 'h') : '';
+}
+function majuscule(s) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+async function api(url, options = {}) {
+  const r = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...options });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok && !data.message && !data.erreur) data.message = `Erreur ${r.status}`;
+  return data;
+}
+
+function toast(texte, erreur = false) {
+  const t = $('#toast');
+  t.textContent = texte;
+  t.style.borderColor = erreur ? 'var(--critique)' : '';
+  t.classList.add('visible');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove('visible'), 3800);
+}
+
+// ----- Mouvement (GSAP) ----------------------------------------------------
+// Une entrée par élément, jamais sur une action clavier, durées courtes,
+// et rien si l'utilisateur réduit les mouvements.
+const reduireMouvement = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mouvementActif = () => !reduireMouvement && Boolean(window.gsap);
+const dejaAnime = new Set();
+let statsAnimees = false;
+
+function entrer(racine = $('#principal')) {
+  if (!mouvementActif()) return;
+  const neufs = [...racine.querySelectorAll('[data-anim]')].filter((n) => {
+    if (dejaAnime.has(n.dataset.anim)) return false;
+    dejaAnime.add(n.dataset.anim);
+    return true;
+  });
+  if (neufs.length) {
+    gsap.from(neufs, { opacity: 0, y: 8, duration: 0.28, ease: 'power2.out', stagger: 0.03, clearProps: 'transform' });
+  }
+}
+
+function changementDeVue() {
+  if (!mouvementActif()) return;
+  gsap.fromTo('#principal', { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: 0.22, ease: 'power2.out', clearProps: 'transform' });
+}
+
+function animerHistogramme() {
+  if (!mouvementActif() || statsAnimees || !document.querySelector('.histo')) return;
+  statsAnimees = true;
+  gsap.from('.histo .barre', { scaleY: 0.04, transformOrigin: '50% 100%', duration: 0.5, ease: 'power3.out', stagger: 0.06 });
+}
+
+// Première apparition du tableau : le réacteur s'allume, le compteur monte, les jauges se remplissent
+function demarrageTableau() {
+  if (bootFait || !mouvementActif()) return;
+  bootFait = true;
+  gsap.fromTo('#reseau', { opacity: 0 }, { opacity: 1, duration: 0.9, ease: 'power2.out' });
+  gsap.fromTo('.zone-cerveau', { opacity: 0, scale: 0.92 }, { opacity: 1, scale: 1, duration: 0.5, ease: 'power2.out', stagger: 0.07, delay: 0.25, clearProps: 'transform' });
+  const compteur = $('#compteur-prio');
+  if (compteur) {
+    const cible = { n: 0 };
+    const fin = Number(compteur.dataset.valeur) || 0;
+    gsap.to(cible, { n: fin, duration: 1.1, ease: 'power2.out', onUpdate: () => { compteur.textContent = Math.round(cible.n); } });
+  }
+  gsap.fromTo('.ruban-item .jauge > span', { scaleX: 0 }, { scaleX: 1, transformOrigin: '0 50%', duration: 0.9, ease: 'power3.out', delay: 0.3 });
+}
+
+// ----- Chargement et rendu ---------------------------------------------
+async function charger() {
+  try {
+    const avant = D;
+    D = await api('/api/donnees');
+    alertesNouvelles(avant);
+    rendre();
+  } catch (err) {
+    $('#statut').textContent = 'Impossible de joindre Jarvis : ' + err.message;
+    $('#statut').classList.add('erreur');
+  }
+}
+
+function rendre() {
+  if (!D) return;
+  const config = D.mode === 'non_connecte';
+  document.body.dataset.vue = config ? 'config' : vue;
+  $('#bandeau-demo').hidden = D.mode !== 'demo';
+  const st = D.statut;
+  $('#statut').textContent = st.erreur ? 'Erreur : ' + st.erreur
+    : `${st.texte}${st.dernier_cycle ? ' · vérifié à ' + heure(st.dernier_cycle) : ''}`;
+  $('#statut').classList.toggle('erreur', Boolean(st.erreur));
+  rendreNavigation();
+
+  let html;
+  if (config) {
+    html = ecranConfig();
+  } else {
+    const vues = { tableau: vueTableau, calendrier: vueCalendrier, statistiques: vueStats,
+      newsletters: vueNewsletters, termine: vueTermine };
+    html = (vues[vue] || vueTableau)();
+  }
+  if (html !== dernierHtml) {       // rien n'a changé : pas de réécriture, pas de saut visuel
+    dernierHtml = html;
+    const principal = $('#principal');
+    principal.innerHTML = html;
+    entrer(principal);
+    if (!config && vue === 'statistiques') animerHistogramme();
+    if (!config && vue === 'tableau') { demarrerReseau(); demarrageTableau(); appliquerCamera(false); }
+  }
+  if (config || vue !== 'tableau') fermerTiroir();
+  else { rendreTiroir(); positionnerTiroir(); }
+}
+
+function rendreNavigation() {
+  const boutons = VUES.map(([id, libelle]) =>
+    `<button class="onglet" data-vue="${id}" ${vue === id ? 'aria-current="page"' : ''}>${libelle}</button>`).join('');
+  $('#onglets-haut').innerHTML = boutons;
+  $('#barre-bas').innerHTML = boutons;
+}
+
+function correspond(el) {
+  if (!filtre) return true;
+  return norme([el.titre, el.expediteur, el.resume, el.lieu, el.raison].join(' ')).includes(norme(filtre));
+}
+function actifs() {
+  return D.elements.filter((x) => x.statut === 'actif' && correspond(x));
+}
+function parType(liste, type) {
+  return liste.filter((x) => x.type === type).sort((a, b) =>
+    (a.echeance || a.date_debut || a.date_limite || '9999').localeCompare(b.echeance || b.date_debut || b.date_limite || '9999'));
+}
+// Le plus urgent d'abord, puis le plus proche
+function parPriorite(a, b) {
+  return niveauDe(b) - niveauDe(a) || (a.echeance || a.date_debut || '9999').localeCompare(b.echeance || b.date_debut || '9999');
+}
+function somme(liste) {
+  return liste.reduce((t, x) => t + (Number(x.montant) || 0), 0);
+}
+
+// ----- Tableau de bord HUD (une seule page, sans défilement) ----------------
+function titreHud(titre, droite = '') {
+  return `<div class="hud-titre">${e(titre)}${droite !== '' ? ` <span class="nb">${e(droite)}</span>` : ''}</div>`;
+}
+function videHud(texte) {
+  return `<p class="vide-hud">${e(texte)}</p>`;
+}
+function tagNiveau(el) {
+  const n = niveauDe(el);
+  return n >= 1 ? `<span class="tag niv-${n}">${NIVEAU_LIBELLE[n]}</span>` : '';
+}
+function bouton(action, id, libelle, principal = false) {
+  return `<button class="btn-hud ${principal ? 'principal' : ''}" data-act="${action}" data-id="${id}">${libelle}</button>`;
+}
+function boutonModal(nom, id, libelle) {
+  return `<button class="btn-hud" data-modal="${nom}" data-id="${id}">${libelle}</button>`;
+}
+function ligne(el, { heureHtml = '<span></span>', titre, sous, droite = '', actions = '' }) {
+  const n = niveauDe(el);
+  return `<article class="item-hud niv-${n} ${el.statut === 'fait' ? 'fait' : ''}" data-anim="c${el.id}">
+    <span class="barre-niv" aria-hidden="true"></span>
+    ${heureHtml}
+    <div class="item-corps">
+      <div class="item-titre">${e(titre)}</div>
+      <div class="item-sous">${sous}</div>
+    </div>
+    <div class="item-droite">${droite}<div class="item-actions">${actions}</div></div>
+  </article>`;
+}
+
+function lignePaiement(el) {
+  return ligne(el, {
+    titre: el.titre,
+    sous: `${tagNiveau(el)} ${e(el.expediteur)} · ${e(compte(el.echeance))}`,
+    droite: el.montant ? `<span class="item-montant">${euros(el.montant)}</span>` : '',
+    actions: bouton('marquer_paye', el.id, 'Payé', true),
+  });
+}
+function lignePriorite(el) {
+  return ligne(el, {
+    titre: el.titre,
+    sous: `${tagNiveau(el)} ${e(el.raison || TYPES[el.type]?.label || '')}`,
+    droite: el.montant ? `<span class="item-montant">${euros(el.montant)}</span>` : '',
+    actions: bouton('marquer_fait', el.id, 'Fait', true) + (el.type === 'a_repondre' ? boutonModal('brouillon', el.id, 'Répondre') : ''),
+  });
+}
+function ligneInfo(el) {
+  return ligne(el, {
+    titre: el.titre,
+    sous: `${tagNiveau(el)} ${e(el.expediteur)}`,
+    actions: bouton('marquer_fait', el.id, 'Fait') + boutonModal('corriger', el.id, 'Tri'),
+  });
+}
+function ligneRdv(el) {
+  const itineraire = el.lien_itineraire ? `<a class="btn-hud" href="${e(el.lien_itineraire)}" target="_blank" rel="noopener">Itinéraire</a>` : '';
+  const agenda = el.agenda_ajoute ? '' : bouton('ajouter_agenda', el.id, 'Agenda');
+  const jour = jourDe(el.date_debut)?.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }) || '';
+  return ligne(el, {
+    heureHtml: `<div class="heure-hud">${e(heure(el.date_debut))}<small>${e(jour)}</small></div>`,
+    titre: el.titre,
+    sous: `${tagNiveau(el)} ${e(el.lieu || 'Lieu non précisé')}${el.trajet_minutes ? ' · ' + el.trajet_minutes + ' min' : ''}`,
+    actions: agenda + itineraire,
+  });
+}
+function ligneColis(el) {
+  const rang = { commande: 0, expedie: 1, retour: 1, en_livraison: 2, point_relais: 2, probleme: 2, livre: 3 }[el.statut_colis] ?? 0;
+  const alerte = el.statut_colis === 'point_relais' || el.statut_colis === 'probleme';
+  const barres = [0, 1, 2, 3].map((i) => `<span class="${i <= rang ? 'fait' : ''} ${alerte && i === rang ? 'alerte' : ''}"></span>`).join('');
+  const etat = STATUT_COLIS[el.statut_colis] || 'En cours';
+  const limite = el.date_limite ? ` · retrait avant le ${dateCourte(el.date_limite)}` : '';
+  return ligne(el, {
+    titre: el.titre,
+    sous: `${tagNiveau(el)} ${e(el.transporteur || '')} · ${e(etat)}${e(limite)}`,
+    droite: `<div class="colis-barre" style="width:96px">${barres}</div>`,
+    actions: el.lien_suivi ? `<a class="btn-hud" href="${e(el.lien_suivi)}" target="_blank" rel="noopener">Suivre</a>` : '',
+  });
+}
+
+// ----- Zones du cerveau : chaque rubrique occupe une région -----------------
+// Positions en pourcentage de la scène ; zoneAt() reprend le même découpage pour le survol du canvas.
+const ZONES = [
+  { id: 'priorites', nom: 'À traiter en priorité', x: 50, y: 50 },
+  { id: 'paiements', nom: 'Paiements', x: 16, y: 44 },
+  { id: 'rdv', nom: 'Rendez-vous', x: 84, y: 44 },
+  { id: 'infos', nom: 'Infos importantes', x: 50, y: 13 },
+  { id: 'colis', nom: 'Colis', x: 50, y: 87 },
+];
+const FILTRE_ZONE = {
+  priorites: (x) => niveauDe(x) >= 1,
+  paiements: (x) => x.type === 'paiement',
+  rdv: (x) => x.type === 'rendez_vous',
+  infos: (x) => x.type === 'information',
+  colis: (x) => x.type === 'colis',
+};
+const ROW_ZONE = {
+  priorites: lignePriorite, paiements: lignePaiement, rdv: ligneRdv, infos: ligneInfo, colis: ligneColis,
+};
+let zoneOuverte = null;    // zone dont le détail est affiché dans le panneau
+let zoneSurvol = null;     // zone survolée (canvas ou bouton)
+let niveauxZones = {};     // niveau d'alerte le plus haut de chaque zone : seul cas où la couleur apparaît
+let dernierTiroir = '';
+
+function zoneAt(nx, ny) {
+  if (Math.abs(nx - 0.5) < 0.17 && Math.abs(ny - 0.5) < 0.2) return 'priorites';
+  if (ny < 0.3) return 'infos';
+  if (nx < 0.36) return 'paiements';
+  if (nx > 0.64) return 'rdv';
+  return 'colis';
+}
+function elementsZone(id) {
+  return actifs().filter(FILTRE_ZONE[id]).sort(parPriorite);
+}
+
+// Scène du cerveau : le canvas, le compteur central, puis les zones cliquables
+function sceneCerveau(nombre, niveauMax, zones) {
+  return `<div class="cerveau">
+    <div class="cerveau-calque">
+      <canvas id="reseau" data-niveau="${niveauMax}" aria-hidden="true"></canvas>
+      <button class="cerveau-centre" data-zone="priorites" aria-label="Voir les tâches à traiter en priorité">
+        <span class="reseau-chiffre" id="compteur-prio" data-valeur="${nombre}">${nombre}</span>
+        <span class="reseau-label">à traiter</span>
+        <span class="synthese-hud">${e(D.synthese)}</span>
+      </button>
+      ${zones}
+    </div>
+  </div>`;
+}
+
+// Un petit réseau de neurones animé, dessiné sur canvas.
+// Les noeuds dérivent, les liens s'éclairent quand deux noeuds se rapprochent,
+// des impulsions voyagent le long des liens. Une seule instance à la fois.
+let reseauActif = null;
+function demarrerReseau() {
+  const canvas = document.querySelector('#reseau');
+  if (!canvas) return;
+  if (reseauActif) reseauActif.arreter();
+  reseauActif = creerReseau(canvas, Number(canvas.dataset.niveau) || 0);
+  const position = (ev) => {
+    const r = canvas.getBoundingClientRect();
+    return zoneAt((ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height);
+  };
+  canvas.addEventListener('pointermove', (ev) => { zoneSurvol = position(ev); canvas.classList.add('pointe'); });
+  canvas.addEventListener('pointerleave', (ev) => {
+    if (!ev.relatedTarget?.closest?.('[data-zone]')) zoneSurvol = null;
+    canvas.classList.remove('pointe');
+  });
+  canvas.addEventListener('click', (ev) => ouvrirTiroir(position(ev)));
+}
+function creerReseau(canvas, niveau) {
+  const ctx = canvas.getContext('2d');
+  const base = '74, 116, 166';          // neurones : bleu graphite sur fond blanc
+  const pulse = '47, 127, 216';
+  const ROUGE = '255, 93, 108', ORANGE = '255, 159, 67', BLANC = '20, 70, 140';   // zone active : bleu profond
+  let w = 0, h = 0, noeuds = [], impulsions = [], liens = [], raf = null, dernier = 0;
+  let lienMax = 60;
+
+  // Des points répartis dans une silhouette de cerveau : deux hémisphères, une scissure au milieu.
+  function placer(n) {
+    const cx = w / 2, cy = h / 2, rx = w * 0.46, ry = h * 0.44;
+    const points = [];
+    while (points.length < n) {
+      const x = cx + (Math.random() * 2 - 1) * rx;
+      const y = cy + (Math.random() * 2 - 1) * ry;
+      const dx = (x - cx) / rx, dy = (y - cy) / ry;
+      if (dx * dx + dy * dy > 1) continue;               // hors du contour
+      if (Math.abs(x - cx) < w * 0.025) continue;        // scissure entre les hémisphères
+      points.push({ x, y });
+    }
+    return points;
+  }
+
+  function dimensionner() {
+    // clientWidth/Height ignorent le zoom appliqué au calque : la taille du réseau reste stable
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const ancienW = w, ancienH = h;
+    w = canvas.clientWidth; h = canvas.clientHeight;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    lienMax = Math.max(58, Math.min(w, h) * 0.3);
+    if (noeuds.length && ancienW && ancienH) {        // redimensionnement : le réseau garde sa forme
+      const sx = w / ancienW, sy = h / ancienH;
+      for (const n of noeuds) { n.x *= sx; n.y *= sy; }
+    }
+    if (!noeuds.length) {
+      // Environ 120 à 170 neurones selon la taille, dont un cinquième de relais plus gros
+      const n = Math.max(80, Math.min(170, Math.round((w * h) / 620)));
+      noeuds = placer(n).map((p, i) => ({
+        x: p.x, y: p.y,
+        vx: (Math.random() - 0.5) * 0.16, vy: (Math.random() - 0.5) * 0.16,
+        relais: i % 5 === 0,
+        r: i % 5 === 0 ? 2.2 + Math.random() * 0.8 : 1.0 + Math.random() * 0.6,
+      }));
+    }
+  }
+
+  function avancer(temps) {
+    for (const n of noeuds) {
+      n.x += n.vx * temps; n.y += n.vy * temps;
+      if (n.x < 0 || n.x > w) n.vx *= -1;
+      if (n.y < 0 || n.y > h) n.vy *= -1;
+      n.x = Math.min(Math.max(n.x, 0), w); n.y = Math.min(Math.max(n.y, 0), h);
+      n.zone = zoneAt(n.x / w, n.y / h);
+    }
+    liens = [];
+    for (let i = 0; i < noeuds.length; i++) {
+      for (let j = i + 1; j < noeuds.length; j++) {
+        const d = Math.hypot(noeuds[i].x - noeuds[j].x, noeuds[i].y - noeuds[j].y);
+        if (d < lienMax) liens.push([i, j, 1 - d / lienMax]);
+      }
+    }
+    // Des impulsions partent souvent des relais, et remontent le réseau en cascade
+    if (liens.length && impulsions.length < 46 && Math.random() < 0.3 * temps) {
+      const [i, j] = liens[Math.floor(Math.random() * liens.length)];
+      impulsions.push({ i, j, p: 0, v: 0.012 + Math.random() * 0.014, sens: Math.random() < 0.5 });
+    }
+    impulsions = impulsions.filter((p) => (p.p += p.v * temps) < 1);
+  }
+
+  function dessiner() {
+    ctx.clearRect(0, 0, w, h);
+    ctx.lineWidth = 0.6;
+    const hl = zoneSurvol || zoneOuverte;   // la zone mise en avant s'illumine
+    const focus = zoneOuverte;              // une rubrique ouverte : le reste du cerveau s'estompe
+    for (const [i, j, force] of liens) {
+      const a = noeuds[i], b = noeuds[j];
+      const actif = hl && (a.zone === hl || b.zone === hl);
+      const k = focus && a.zone !== focus && b.zone !== focus ? 0.3 : 1;
+      ctx.strokeStyle = `rgba(${actif ? BLANC : base}, ${(force * (actif ? 0.85 : 0.42) * k).toFixed(3)})`;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+    for (const p of impulsions) {
+      const a = noeuds[p.i], b = noeuds[p.j];
+      if (!a || !b) continue;
+      const t = p.sens ? p.p : 1 - p.p;
+      const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, 6);
+      g.addColorStop(0, `rgba(${pulse}, 0.95)`);
+      g.addColorStop(1, `rgba(${pulse}, 0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const n of noeuds) {
+      const niv = niveauxZones[n.zone] || 0;
+      const col = niv >= 3 ? ROUGE : niv === 2 ? ORANGE : base;
+      const actif = hl && n.zone === hl;
+      const k = focus && n.zone !== focus ? 0.3 : 1;
+      if (n.relais || actif) {
+        ctx.fillStyle = `rgba(${col}, ${(actif ? 0.22 : 0.12) * k})`;
+        ctx.beginPath(); ctx.arc(n.x, n.y, n.r * (actif ? 4 : 3), 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = `rgba(${actif ? BLANC : col}, ${(actif ? 1 : (n.relais ? 0.95 : 0.7)) * k})`;
+      ctx.beginPath(); ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  function boucle(temps) {
+    if (!canvas.isConnected) return arreter();
+    const delta = dernier ? Math.min(3, (temps - dernier) / 16.7) : 1;
+    dernier = temps;
+    if (!document.hidden) { avancer(delta); dessiner(); }
+    raf = requestAnimationFrame(boucle);
+  }
+
+  function arreter() {
+    if (raf) cancelAnimationFrame(raf);
+    raf = null;
+    window.removeEventListener('resize', dimensionner);
+    if (reseauActif && reseauActif.canvas === canvas) reseauActif = null;
+  }
+
+  dimensionner();
+  window.addEventListener('resize', dimensionner);
+  if (reduireMouvement) {
+    avancer(1); dessiner();           // une image fixe suffit pour qui réduit les mouvements
+    return { canvas, arreter };
+  }
+  raf = requestAnimationFrame(boucle);
+  return { canvas, arreter };
+}
+
+function vueTableau() {
+  const liste = actifs();
+  const prioritaires = liste.filter((x) => niveauDe(x) >= 1).sort(parPriorite);
+  const remb = parType(liste, 'remboursement');
+  const aRepondre = parType(liste, 'a_repondre');
+  const abos = parType(liste, 'abonnement');
+  const niveauMax = prioritaires.reduce((m, x) => Math.max(m, niveauDe(x)), 0);
+  const abosMois = abos.reduce((t, a) => t + (a.periodicite === 'annuel' ? (Number(a.montant) || 0) / 12 : (Number(a.montant) || 0)), 0);
+  const pct = Math.min(100, (D.budget.utilise / (parseFloat(D.budget.maximum) || 20)) * 100);
+
+  // Niveau d'alerte le plus haut de chaque zone, et compteurs affichés sur les boutons
+  niveauxZones = {};
+  for (const z of ZONES) {
+    niveauxZones[z.id] = elementsZone(z.id).reduce((m, x) => Math.max(m, niveauDe(x)), 0);
+  }
+  const zones = ZONES.filter((z) => z.id !== 'priorites').map((z) => {
+    const items = elementsZone(z.id);
+    const valeur = z.id === 'paiements' ? euros(somme(items)) : items.length;
+    return `<button class="zone-cerveau niv-${niveauxZones[z.id]}" data-zone="${z.id}"
+      style="left:${z.x}%;top:${z.y}%" aria-pressed="${zoneOuverte === z.id}">
+      <i class="zone-point" aria-hidden="true"></i>
+      <span class="zone-nom">${e(z.nom)}</span><span class="zone-val">${valeur}</span></button>`;
+  }).join('');
+
+  // Menu des rubriques : il grossit sous la souris, et sélectionner une rubrique zoome sur sa zone
+  const menu = ZONES.map((z) => {
+    const items = elementsZone(z.id);
+    const valeur = z.id === 'paiements' ? euros(somme(items)) : items.length;
+    return `<button class="item-menu niv-${niveauxZones[z.id]}" data-zone="${z.id}" aria-pressed="${zoneOuverte === z.id}">
+      <span class="pastille" aria-hidden="true"></span><span class="nom">${e(z.nom)}</span><span class="val">${valeur}</span></button>`;
+  }).join('');
+
+  return `<div class="tableau-cerveau">
+    <div class="tableau-corps">
+      <nav class="menu-rubriques verre" aria-label="Rubriques">${menu}</nav>
+      ${sceneCerveau(prioritaires.length, niveauMax, zones)}
+    </div>
+    <div class="ruban verre" data-anim="ruban">
+      <div class="ruban-item"><span class="etiquette">Abonnements</span>
+        <span class="valeur">${euros(abosMois)} <small>/ mois</small></span></div>
+      <div class="ruban-item"><span class="etiquette">Remboursements attendus</span>
+        <span class="valeur">${euros(somme(remb))} <small>${remb.length} en cours</small></span></div>
+      <div class="ruban-item"><span class="etiquette">Mails à répondre</span>
+        <span class="valeur">${aRepondre.length} <small>en attente</small></span></div>
+      <div class="ruban-item"><span class="etiquette">Budget IA ce mois</span>
+        <span class="valeur">${euros(D.budget.utilise)} <small>/ ${e(D.budget.maximum)} €</small></span>
+        <div class="jauge"><span style="width:${pct}%"></span></div></div>
+    </div>
+  </div>`;
+}
+
+// ----- Panneau de détail d'une zone du cerveau ----------------------------
+function ouvrirTiroir(id) {
+  if (!id || !D) return;
+  const tiroir = $('#tiroir');
+  zoneOuverte = id;
+  tiroir.hidden = false;
+  rendreTiroir(true);
+  majZones();
+  positionnerTiroir(true);
+  appliquerCamera(true);
+}
+function fermerTiroir() {
+  if (zoneOuverte === null && $('#tiroir').hidden) return;
+  zoneOuverte = null;
+  dernierTiroir = '';
+  $('#tiroir').hidden = true;
+  $('#liaison').toggleAttribute('hidden', true);   // SVG : la propriété hidden n'existe pas, on passe par l'attribut
+  majZones();
+  appliquerCamera(true);
+}
+
+// Le panneau se place du côté opposé à la zone, et un trait part de la zone jusqu'à lui.
+// Sur petit écran, le panneau reste en bas de l'écran (CSS) et le trait est masqué.
+function positionnerTiroir(animer = false) {
+  const tiroir = $('#tiroir'), liaison = $('#liaison');
+  const bouton = zoneOuverte && document.querySelector(`.zone-cerveau[data-zone="${zoneOuverte}"]`);
+  const scene = document.querySelector('.cerveau');
+  if (tiroir.hidden || !bouton || !scene || window.innerWidth <= 900) {
+    liaison.toggleAttribute('hidden', true);
+    tiroir.style.left = ''; tiroir.style.top = ''; tiroir.style.width = '';
+    return;
+  }
+  const s = scene.getBoundingClientRect();
+  const b = bouton.getBoundingClientRect();
+  const cy = b.top + b.height / 2;
+  const largeur = Math.min(360, s.width * 0.38);
+  tiroir.style.width = largeur + 'px';
+  const hauteur = tiroir.offsetHeight;
+  // Le panneau va du côté où il reste le plus de place entre le bord du cerveau et la zone
+  const espaceDroite = (s.right - 12 - largeur) - b.right;
+  const espaceGauche = b.left - (s.left + 12 + largeur);
+  const gauche = espaceDroite >= espaceGauche;                  // true : panneau à droite de la zone
+  const x = gauche ? s.right - largeur - 12 : s.left + 12;
+  const y = Math.min(Math.max(cy - hauteur / 2, s.top + 12), s.bottom - hauteur - 12);
+  tiroir.style.left = x + 'px';
+  tiroir.style.top = y + 'px';
+
+  // Trait : part du bord de la zone, arrive au bord du panneau
+  const sx = gauche ? b.right : b.left;
+  const sy = cy;
+  const ex = gauche ? x : x + largeur;
+  const ey = Math.min(Math.max(cy, y + 28), y + hauteur - 28);
+  const dir = gauche ? 1 : -1;
+  const k = Math.abs(ex - sx) * 0.5;                    // points de contrôle sur l'axe : pas de boucle
+  const d = `M ${sx} ${sy} C ${sx + dir * k} ${sy}, ${ex - dir * k} ${ey}, ${ex} ${ey}`;
+  liaison.setAttribute('viewBox', `0 0 ${window.innerWidth} ${window.innerHeight}`);
+  liaison.toggleAttribute('hidden', false);
+  const trait = $('#liaison-trait'), flux = $('#liaison-flux'), point = $('#liaison-point');
+  trait.setAttribute('d', d);
+  flux.setAttribute('d', d);
+  point.setAttribute('cx', sx); point.setAttribute('cy', sy);
+  if (animer && mouvementActif()) {
+    const longueur = trait.getTotalLength();
+    gsap.fromTo(tiroir, { opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.32, ease: 'power3.out', clearProps: 'transform,opacity' });
+    gsap.fromTo(trait, { strokeDasharray: longueur, strokeDashoffset: longueur }, { strokeDashoffset: 0, duration: 0.5, ease: 'power2.out', clearProps: 'strokeDasharray' });
+    gsap.fromTo(point, { attr: { r: 0 } }, { attr: { r: 3.5 }, duration: 0.3, delay: 0.3, ease: 'back.out(2)' });
+    gsap.from('#tiroir-corps .item-hud', { opacity: 0, y: 8, duration: 0.3, ease: 'power2.out', stagger: 0.035, delay: 0.12, clearProps: 'transform' });
+  }
+}
+window.addEventListener('resize', () => { if (zoneOuverte) positionnerTiroir(); });
+
+// Zoom caméra : le calque (canvas + zones) se rapproche de la zone choisie, la zone reste fixe à l'écran
+function appliquerCamera(animer = false) {
+  const calque = document.querySelector('.cerveau-calque');
+  if (!calque) return;
+  const zone = ZONES.find((z) => z.id === zoneOuverte);
+  const cible = !zone ? 1 : zone.id === 'priorites' ? 1.35 : 1.9;
+  const origine = () => { calque.style.transformOrigin = `${zone.x}% ${zone.y}%`; };
+  const majInverse = () => calque.style.setProperty('--inv', String(1 / (gsap.getProperty(calque, 'scale') || 1)));
+  if (zone) origine();
+  if (animer && mouvementActif()) {
+    gsap.to(calque, {
+      scale: cible, duration: 0.75, ease: 'power3.inOut', overwrite: 'auto', onUpdate: majInverse,
+      onComplete: () => { if (zone) origine(); else calque.style.transformOrigin = '50% 50%'; positionnerTiroir(); },
+    });
+  } else {
+    gsap.set(calque, { scale: cible });
+    if (!zone) calque.style.transformOrigin = '50% 50%';
+    majInverse();
+  }
+}
+
+// Menu des rubriques : l'élément sous la souris grossit, ses voisins suivent en s'atténuant
+let menuSurvole = false;
+document.addEventListener('pointermove', (ev) => {
+  const menu = ev.target.closest?.('.menu-rubriques');
+  if (!menu && !menuSurvole) return;
+  menuSurvole = Boolean(menu);
+  if (reduireMouvement) return;
+  document.querySelectorAll('.menu-rubriques .item-menu').forEach((it) => {
+    let s = 1;
+    if (menu) {
+      const r = it.getBoundingClientRect();
+      const d = (ev.clientY - (r.top + r.height / 2)) / 64;
+      s = 1 + 0.18 * Math.exp(-d * d);
+    }
+    gsap.to(it, { scale: s, duration: 0.2, ease: 'power2.out', overwrite: 'auto' });
+  });
+});
+function rendreTiroir(forcer = false) {
+  if (!zoneOuverte || !D || $('#tiroir').hidden) return;
+  const zone = ZONES.find((z) => z.id === zoneOuverte);
+  const items = elementsZone(zoneOuverte);
+  const corps = items.length ? items.map(ROW_ZONE[zoneOuverte]).join('') : videHud('Rien à afficher pour le moment.');
+  const kicker = `${items.length} élément${items.length > 1 ? 's' : ''}`;
+  const signature = kicker + corps;
+  if (!forcer && signature === dernierTiroir) return;   // pas de réécriture si rien n'a changé
+  dernierTiroir = signature;
+  $('#tiroir-kicker').textContent = kicker;
+  $('#tiroir-titre').textContent = zone.nom;
+  $('#tiroir-corps').innerHTML = corps;
+}
+function majZones() {
+  document.querySelectorAll('.zone-cerveau').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.zone === zoneOuverte));
+  });
+  document.querySelector('.cerveau')?.classList.toggle('focus', Boolean(zoneOuverte));
+}
+
+// ----- Autres vues -------------------------------------------------------
+function carte(el) {
+  const niv = niveauDe(el);
+  const fait = el.statut === 'fait';
+  const badges = [`<span class="badge">${e(TYPES[el.type]?.label || 'Information')}</span>`];
+  if (el.confidentiel) badges.push('<span class="badge">Confidentiel</span>');
+  if (el.origine === 'manuel') badges.push('<span class="badge">Ajouté à la main</span>');
+  if (el.demo) badges.push('<span class="badge">Démo</span>');
+
+  const faits = [];
+  if (el.type === 'paiement' && el.echeance) faits.push(`<span>Échéance ${dateCourte(el.echeance)} · ${compte(el.echeance)}</span>`);
+  if (el.type === 'abonnement' && el.periodicite) faits.push(`<span>${e(el.periodicite)}</span>`);
+  if (el.type === 'remboursement') faits.push(`<span>${el.statut === 'recu' ? 'Reçu' : 'Attendu'}</span>`);
+  if (el.transporteur) faits.push(`<span>${e(el.transporteur)}${el.numero_suivi ? ' · ' + e(el.numero_suivi) : ''}</span>`);
+  if (el.dernier_suivi) faits.push(`<span>${e(el.dernier_suivi)}</span>`);
+
+  let corps = '';
+  if (el.type === 'rendez_vous' && el.date_debut) corps = blocRdv(el);
+  if (el.type === 'colis') corps = etapesColis(el.statut_colis);
+
+  const secondaires = [];
+  if (el.lien_mail) secondaires.push(`<a href="${e(el.lien_mail)}" target="_blank" rel="noopener">Mail</a>`);
+  if (el.lien_itineraire) secondaires.push(`<a href="${e(el.lien_itineraire)}" target="_blank" rel="noopener">Itinéraire</a>`);
+  if (el.lien_suivi) secondaires.push(`<a href="${e(el.lien_suivi)}" target="_blank" rel="noopener">Suivre</a>`);
+  if (el.type === 'rendez_vous' && !el.agenda_ajoute && !fait)
+    secondaires.push(`<button data-act="ajouter_agenda" data-id="${el.id}">Ajouter à l'agenda</button>`);
+  if (el.type === 'a_repondre' && !fait)
+    secondaires.push(`<button data-modal="brouillon" data-id="${el.id}">Préparer une réponse</button>`);
+  if (el.brouillon_lien) secondaires.push(`<a href="${e(el.brouillon_lien)}" target="_blank" rel="noopener">Brouillon</a>`);
+  secondaires.push(`<button data-modal="corriger" data-id="${el.id}">Corriger le tri</button>`);
+
+  const principal = fait
+    ? `<button class="bouton petit" data-act="remettre" data-id="${el.id}">Remettre</button>`
+    : el.type === 'paiement'
+      ? `<button class="bouton principal petit" data-act="marquer_paye" data-id="${el.id}">Payé</button>`
+      : `<button class="bouton principal petit" data-act="marquer_fait" data-id="${el.id}">C'est fait</button>`;
+
+  return `<article class="carte niv-${niv} ${fait ? 'fait' : ''}" data-anim="c${el.id}">
+    <div class="carte-haut">
+      <div><h4 class="carte-titre">${e(el.titre)}</h4><div class="carte-exp">${e(el.expediteur)}</div></div>
+      ${el.montant ? `<div class="montant">${euros(el.montant)}</div>` : ''}
+    </div>
+    <div class="rangee-liens">${badges.join('')}</div>
+    ${niv >= 1 && el.raison ? `<div class="raison">${e(el.raison)}</div>` : ''}
+    ${el.resume ? `<p class="resume">${e(el.resume)}</p>` : ''}
+    ${faits.length ? `<div class="faits">${faits.join('')}</div>` : ''}
+    ${corps}
+    <div class="actions-carte">
+      <div class="actions-secondaires">${secondaires.join('')}</div>${principal}
+    </div>
+  </article>`;
+}
+
+function blocRdv(el) {
+  const d = new Date(el.date_debut);
+  const mois = d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '');
+  return `<div class="calendrier-rdv">
+    <div class="bloc-date"><div class="m">${e(mois)}</div><div class="j">${d.getDate()}</div>
+      <div class="h">${e(heure(el.date_debut))}</div></div>
+    <div class="faits">
+      <span>${e(el.lieu || 'Lieu non précisé')}</span>
+      <span>${e(compte(el.date_debut))}</span>
+      ${el.trajet_minutes ? `<span>Trajet ≈ ${el.trajet_minutes} min</span>` : ''}
+      ${el.agenda_ajoute ? '<span>Dans l’agenda</span>' : ''}
+    </div></div>`;
+}
+
+function etapesColis(statut) {
+  const etapes = ['Commandé', 'Expédié', 'En livraison', 'Livré'];
+  const rang = { commande: 0, expedie: 1, retour: 1, en_livraison: 2, point_relais: 2, probleme: 2, livre: 3 }[statut] ?? 0;
+  const barres = etapes.map((_, i) => `<span class="${i <= rang ? 'fait' : ''}"></span>`).join('');
+  const libelles = etapes.map((x) => `<div>${x}</div>`).join('');
+  const texte = { point_relais: 'Disponible en point relais', probleme: 'Problème de livraison' }[statut] || '';
+  return `<div><div class="colis-etapes">${barres}</div><div class="colis-legende">${libelles}</div>
+    ${texte ? `<div class="raison">${texte}</div>` : ''}</div>`;
+}
+
+function vueCalendrier() {
+  const annee = moisCal.getFullYear();
+  const mois = moisCal.getMonth();
+  const premierJour = (new Date(annee, mois, 1).getDay() + 6) % 7;
+  const nbJours = new Date(annee, mois + 1, 0).getDate();
+  const aujourdhui = iso(new Date());
+  const couleurs = { rendez_vous: 'var(--hud)', paiement: 'var(--texte)', colis: 'var(--texte-2)' };
+  const parJour = {};
+  for (const el of actifs()) {
+    const ajouts = [];
+    if (el.type === 'rendez_vous' && el.date_debut) ajouts.push([el.date_debut.slice(0, 10), couleurs.rendez_vous]);
+    if (el.type === 'paiement' && el.echeance) ajouts.push([el.echeance.slice(0, 10), couleurs.paiement]);
+    if (el.type === 'colis' && el.date_limite) ajouts.push([el.date_limite.slice(0, 10), couleurs.colis]);
+    for (const [jour, couleur] of ajouts) {
+      (parJour[jour] = parJour[jour] || []).push({ el, couleur });
+    }
+  }
+  const nomMois = majuscule(moisCal.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }));
+  const entetes = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map((j) => `<div class="cal-jour-nom">${j}</div>`).join('');
+  let cases = '';
+  for (let i = 0; i < premierJour; i++) cases += '<div></div>';
+  for (let n = 1; n <= nbJours; n++) {
+    const cle = `${annee}-${String(mois + 1).padStart(2, '0')}-${String(n).padStart(2, '0')}`;
+    const points = (parJour[cle] || []).slice(0, 5).map((x) => `<span class="point" style="background:${x.couleur}"></span>`).join('');
+    cases += `<button class="cal-case ${cle === aujourdhui ? 'aujourdhui' : ''} ${cle === jourChoisi ? 'choisi' : ''}"
+      data-jour="${cle}" aria-label="${n} ${nomMois}"><span class="cal-num">${n}</span><div class="points">${points}</div></button>`;
+  }
+  const jour = (parJour[jourChoisi] || []).map((x) => carte(x.el)).join('');
+  return `
+    <div class="cal-entete">
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="bouton" data-cal="-1" aria-label="Mois précédent">‹</button>
+        <strong style="min-width:170px;text-align:center;font-family:var(--mono);text-transform:uppercase;letter-spacing:.12em">${e(nomMois)}</strong>
+        <button class="bouton" data-cal="1" aria-label="Mois suivant">›</button>
+      </div>
+      <button class="bouton" data-cal="0">Aujourd’hui</button>
+    </div>
+    <div class="cal-grille">${entetes}${cases}</div>
+    <h3 class="titre-section">Le ${e(jourDe(jourChoisi)?.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) || '')}</h3>
+    <div class="liste-jour">${jour || '<p class="vide">Rien ce jour-là.</p>'}</div>`;
+}
+
+function vueStats() {
+  const s = D.stats;
+  const b = D.budget;
+  const maxBudget = parseFloat(b.maximum) || 20;
+  const pct = Math.min(100, (b.utilise / maxBudget) * 100);
+  const historique = s.historique || [];
+  const max = Math.max(1, ...historique.map((h) => h.total));
+  const moyenne = historique.reduce((t, h) => t + h.total, 0) / Math.max(1, historique.length);
+  const colonnes = historique.map((h, i) => {
+    const actuel = i === historique.length - 1;
+    return `<div class="colonne" title="${e(h.libelle)} : ${euros(h.total)}">
+      <div class="valeur">${euros(h.total)}</div>
+      <div class="barre ${actuel ? 'actuel' : ''}" style="height:${(h.total / max) * 120}px"></div>
+      <div class="libelle">${e(h.libelle)}</div></div>`;
+  }).join('');
+  const categories = (s.categories || []);
+  const maxCat = Math.max(1, ...categories.map((c) => c[1]));
+  const barresCat = categories.map(([nom, n]) => `<div class="barre-cat">
+      <span>${e(CATEGORIES_LIBELLES[nom] || nom)}</span>
+      <div class="fond"><span style="width:${(n / maxCat) * 100}%"></span></div><span>${n}</span></div>`).join('')
+    || '<p class="vide">Pas encore de mails analysés ce mois-ci.</p>';
+  const top = (s.top || []).map((t) => `<tr><td>${e(t.libelle || t.expediteur)}</td><td>${euros(t.montant)}</td></tr>`).join('')
+    || '<tr><td colspan="2">Aucune dépense ce mois-ci.</td></tr>';
+  const chiffres = historique.map((h) => `<tr><td>${e(h.libelle)}</td><td>${euros(h.total)}</td></tr>`).join('');
+
+  return `
+    <h1 class="salut">Statistiques</h1>
+    <div class="stats-tuiles">
+      <div class="tuile"><div class="etiquette">Mails analysés ce mois</div><div class="grand">${s.analyses}</div>
+        <div class="petit-texte">dont ${s.confidentiels} confidentiels, triés sans IA</div></div>
+      <div class="tuile"><div class="etiquette">Temps gagné (estimé)</div><div class="grand">${s.temps_gagne_min} min</div>
+        <div class="petit-texte">environ 30 s par mail</div></div>
+      <div class="tuile"><div class="etiquette">Abonnements</div><div class="grand">${euros(s.abonnements_mois)}</div>
+        <div class="petit-texte">par mois · ${euros(s.abonnements_an)} par an</div></div>
+      <div class="tuile"><div class="etiquette">Coût de l’IA ce mois-ci</div><div class="grand">${euros(b.utilise)}</div>
+        <div class="petit-texte">sur ${euros(maxBudget)} de budget</div>
+        <div class="jauge" aria-label="${Math.round(pct)} % du budget"><span style="width:${pct}%"></span></div></div>
+    </div>
+    <div class="deux-colonnes">
+      <div class="panneau cadre">
+        <h4>Dépenses sur 6 mois · moyenne ${euros(moyenne)}</h4>
+        <div class="histo">${colonnes}
+          <div class="ligne-moyenne" style="bottom:${(moyenne / max) * 120 + 26}px"></div></div>
+        <details style="margin-top:12px"><summary class="petit-texte" style="cursor:pointer">Voir les chiffres</summary>
+          <table class="tableau-chiffres">${chiffres}</table></details>
+      </div>
+      <div class="panneau cadre">
+        <h4>Mails par catégorie ce mois-ci</h4>
+        <div class="barres-cat">${barresCat}</div>
+        <h4 style="margin-top:22px">Top 5 des dépenses du mois</h4>
+        <table class="tableau-chiffres">${top}</table>
+        <p class="petit-texte">Dépenses du mois : ${euros(s.depenses_mois)}</p>
+      </div>
+    </div>`;
+}
+
+function vueNewsletters() {
+  const liste = (D.newsletters || []).filter((n) => norme(n.nom + ' ' + n.adresse).includes(norme(filtre)));
+  if (!liste.length) return '<h1 class="salut">Newsletters</h1><p class="vide">Aucune newsletter détectée pour le moment.</p>';
+  return `<h1 class="salut">Newsletters</h1>
+    <p class="synthese">Jarvis les repère et les marque comme lues. Vous pouvez vous désabonner en un clic.</p>
+    <div class="liste cadre">${liste.map((n) => `<div class="ligne">
+      <div><div class="nom">${e(n.nom)}</div>
+        <div class="sous">${n.nombre} mail${n.nombre > 1 ? 's' : ''} · dernier le ${dateCourte(n.dernier)}</div></div>
+      <div class="actions-secondaires">
+        ${n.lien_desabo ? `<a href="${e(n.lien_desabo)}" target="_blank" rel="noopener">Lien de désabonnement</a>
+          <button class="bouton petit" data-act="desabonner" data-adresse="${e(n.adresse)}">Se désabonner</button>` : ''}
+        <button class="bouton petit" data-act="garder" data-adresse="${e(n.adresse)}">Garder</button>
+      </div></div>`).join('')}</div>`;
+}
+
+function vueTermine() {
+  const finis = D.elements.filter((x) => x.statut === 'fait' && correspond(x))
+    .sort((a, b) => (b.fait_le || '').localeCompare(a.fait_le || ''));
+  return `<h1 class="salut">Terminé</h1>
+    <p class="synthese">Les éléments terminés restent ici pendant 30 jours.</p>
+    ${finis.length ? `<div class="grille">${finis.map(carte).join('')}</div>` : '<p class="vide">Rien de terminé pour le moment.</p>'}`;
+}
+
+// ----- Configuration (première connexion) -------------------------------
+function ecranConfig() {
+  const c = D.config;
+  const etapes = [
+    ['Identifiant Microsoft (MICROSOFT_CLIENT_ID dans reglages.txt)', c.client_id],
+    ['Clé Claude (CLAUDE_API_KEY, facultatif : sans elle, mode simple)', c.cle_claude],
+    ['Connexion à Outlook', c.connecte],
+  ];
+  return `<h1 class="salut">Connectez votre boîte mail</h1>
+    <p class="synthese">Suivez le guide pas à pas dans LISEZMOI.md. Les étapes se cochent toutes seules.</p>
+    <div class="panneau cadre" style="max-width:560px">
+      <div class="etapes-config">${etapes.map(([t, ok]) => `<div class="etape ${ok ? 'ok' : ''}">
+        <span class="coche"></span><span>${e(t)}</span></div>`).join('')}</div>
+      <div class="rangee-liens">
+        <button class="bouton principal" id="btn-connexion">Se connecter à Outlook</button>
+        <button class="bouton" id="btn-rester-demo">Rester en démonstration</button>
+      </div>
+      <div id="zone-code" style="margin-top:18px"></div>
+    </div>`;
+}
+
+async function connecter() {
+  try {
+    const r = await api('/api/connexion', { method: 'POST' });
+    if (r.erreur) return toast(r.erreur, true);
+    $('#zone-code').innerHTML = `<p>Ouvrez <a href="${e(r.url)}" target="_blank" rel="noopener">${e(r.url)}</a>
+      et tapez ce code :</p><div class="code-device">${e(r.code)}</div>`;
+    clearInterval(timerConnexion);
+    timerConnexion = setInterval(async () => {
+      const etat = await api('/api/connexion');
+      if (etat.etat === 'connecte') {
+        clearInterval(timerConnexion);
+        toast('Outlook est connecté.');
+        charger();
+      } else if (etat.etat === 'erreur') {
+        clearInterval(timerConnexion);
+        toast(etat.erreur || 'Connexion annulée', true);
+      }
+    }, 3000);
+  } catch (err) {
+    toast('Connexion impossible : ' + err.message, true);
+  }
+}
+
+// ----- Actions -------------------------------------------------------------
+async function faire(action, params = {}) {
+  const r = await api('/api/action', { method: 'POST', body: JSON.stringify({ action, ...params }) });
+  if (r.message) toast(r.message, !r.ok);
+  if (r.ouvrir) window.open(r.ouvrir, '_blank', 'noopener');
+  if (r.naviguer) vue = r.naviguer;
+  if (r.rechercher !== undefined) { filtre = r.rechercher; $('#recherche').value = filtre; }
+  if (r.actualiser) setTimeout(charger, 4000);
+  await charger();
+  return r;
+}
+
+async function changerMode(demo) {
+  await api('/api/mode', { method: 'POST', body: JSON.stringify({ demo }) });
+  toast(demo ? 'Mode démonstration activé.' : 'Mode réel : Jarvis va lire votre boîte.');
+  charger();
+}
+
+// ----- Fenêtres ----------------------------------------------------------
+function ouvrirFenetre(titre, html) {
+  $('#fenetre-titre').textContent = titre;
+  $('#fenetre-contenu').innerHTML = html;
+  $('#fond-fenetre').hidden = false;
+  if (mouvementActif()) {
+    gsap.fromTo('#fond-fenetre', { opacity: 0 }, { opacity: 1, duration: 0.18, ease: 'power2.out' });
+    gsap.fromTo('.fenetre', { opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.22, ease: 'power2.out' });
+  }
+  const premier = $('#fenetre-contenu input, #fenetre-contenu select, #fenetre-contenu textarea');
+  if (premier) premier.focus();
+}
+function fermerFenetre() {
+  $('#fond-fenetre').hidden = true;
+  $('#fenetre-contenu').innerHTML = '';
+}
+
+function ouvrirModal(nom, id) {
+  const el = D.elements.find((x) => String(x.id) === String(id));
+  const types = Object.keys(TYPES).map((k) => `<option value="${k}">${TYPES[k].label}</option>`).join('');
+  if (nom === 'ajout') {
+    ouvrirFenetre('Ajouter un élément', `<form data-form="ajout">
+      <div class="champ"><label for="f-type">Type</label><select id="f-type" name="type">${types}</select></div>
+      <div class="champ"><label for="f-titre">Titre</label><input id="f-titre" name="titre" required maxlength="80"></div>
+      <div class="champ"><label for="f-date">Date (facultatif)</label><input id="f-date" name="date_debut" type="datetime-local"></div>
+      <div class="champ"><label for="f-montant">Montant en euros (facultatif)</label><input id="f-montant" name="montant" inputmode="decimal"></div>
+      <div class="champ"><label for="f-lieu">Lieu (facultatif)</label><input id="f-lieu" name="lieu"></div>
+      <div class="champ"><label for="f-note">Note (facultatif)</label><textarea id="f-note" name="note"></textarea></div>
+      <div class="boutons-fenetre"><button type="button" class="bouton" data-fermer>Annuler</button>
+        <button class="bouton principal" type="submit">Ajouter</button></div></form>`);
+  } else if (nom === 'corriger' && el) {
+    ouvrirFenetre('Corriger le tri', `<p class="petit-texte">« ${e(el.titre)} » est classé comme :</p>
+      <form data-form="corriger" data-id="${el.id}">
+      <div class="champ"><label for="f-nouveau">Bon type</label><select id="f-nouveau" name="nouveau_type">${types}
+        <option value="ignorer">Pas important : ignorer</option></select></div>
+      <div class="boutons-fenetre"><button type="button" class="bouton" data-fermer>Annuler</button>
+        <button class="bouton principal" type="submit">Enregistrer</button></div></form>`);
+    $('#f-nouveau').value = el.type;
+  } else if (nom === 'brouillon' && el) {
+    ouvrirFenetre('Préparer une réponse', `<form data-form="brouillon" data-id="${el.id}">
+      <p class="petit-texte">Jarvis rédige un brouillon. Il n'est jamais envoyé : vous le relisez dans Outlook.</p>
+      <div class="champ"><label for="f-consigne">Consigne (facultatif)</label>
+        <textarea id="f-consigne" name="consigne" placeholder="Ex. : dire que je viens samedi"></textarea></div>
+      <div class="boutons-fenetre"><button type="button" class="bouton" data-fermer>Annuler</button>
+        <button class="bouton principal" type="submit">Préparer le brouillon</button></div></form>`);
+  }
+}
+
+document.addEventListener('submit', async (ev) => {
+  const form = ev.target.closest('form[data-form]');
+  if (!form) return;
+  ev.preventDefault();
+  const donnees = Object.fromEntries(new FormData(form).entries());
+  const type = form.dataset.form;
+  fermerFenetre();
+  if (type === 'ajout') await faire('ajouter', donnees);
+  if (type === 'corriger') await faire('corriger', { id: form.dataset.id, nouveau_type: donnees.nouveau_type });
+  if (type === 'brouillon') await faire('brouillon', { id: form.dataset.id, consigne: donnees.consigne });
+});
+
+// Survol : une zone du cerveau s'illumine, qu'on la survole sur le canvas ou sur son bouton
+document.addEventListener('pointerover', (ev) => {
+  const z = ev.target.closest?.('[data-zone]');
+  if (z) zoneSurvol = z.dataset.zone;
+});
+document.addEventListener('pointerout', (ev) => {
+  const z = ev.target.closest?.('[data-zone]');
+  if (z && !z.contains(ev.relatedTarget)) zoneSurvol = null;
+});
+
+// ----- Clics ---------------------------------------------------------------
+document.addEventListener('click', async (ev) => {
+  const cible = ev.target.closest('[data-vue],[data-jour],[data-cal],[data-modal],[data-act],[data-fermer],[data-mode],[data-zone],[data-tiroir-fermer]');
+  if (!cible) return;
+  const d = cible.dataset;
+  if (d.zone) return ouvrirTiroir(d.zone);
+  if (d.tiroirFermer !== undefined) return fermerTiroir();
+  if (d.vue) {
+    vue = d.vue;
+    rendre();
+    changementDeVue();
+    window.scrollTo(0, 0);
+    return;
+  }
+  if (d.jour) { jourChoisi = d.jour; rendre(); return; }
+  if (d.cal !== undefined) {
+    const n = Number(d.cal);
+    moisCal = n === 0 ? new Date() : new Date(moisCal.getFullYear(), moisCal.getMonth() + n, 1);
+    if (n === 0) jourChoisi = iso(new Date());
+    rendre();
+    return;
+  }
+  if (d.modal) return ouvrirModal(d.modal, d.id);
+  if (d.fermer !== undefined) return fermerFenetre();
+  if (d.mode) return changerMode(d.mode === 'demo');
+  if (d.act) await faire(d.act, { id: d.id, adresse: d.adresse });
+});
+
+$('#fenetre-fermer').addEventListener('click', fermerFenetre);
+$('#fond-fenetre').addEventListener('click', (ev) => { if (ev.target.id === 'fond-fenetre') fermerFenetre(); });
+$('#btn-actualiser').addEventListener('click', () => faire('actualiser'));
+$('#btn-ajout').addEventListener('click', () => ouvrirModal('ajout'));
+$('#btn-quitter-demo').addEventListener('click', () => changerMode(false));
+$('#btn-alertes').addEventListener('click', async () => {
+  if (!('Notification' in window)) return toast('Ce navigateur ne permet pas les alertes.', true);
+  const r = await Notification.requestPermission();
+  toast(r === 'granted' ? 'Alertes activées dans le navigateur.' : 'Alertes refusées.', r !== 'granted');
+});
+$('#recherche').addEventListener('input', (ev) => { filtre = ev.target.value; rendre(); });
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') { fermerFenetre(); fermerTiroir(); }
+  if (ev.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+    ev.preventDefault();
+    $('#recherche').focus();
+  }
+});
+document.addEventListener('click', (ev) => {
+  if (ev.target.id === 'btn-connexion') connecter();
+  if (ev.target.id === 'btn-rester-demo') changerMode(true);
+});
+
+// ----- Alertes du navigateur (nouvelles urgences uniquement) ---------------
+function alertesNouvelles(avant) {
+  const vus = new Set(JSON.parse(localStorage.getItem('jarvis_vus') || '[]'));
+  const urgents = D.elements.filter((x) => x.statut === 'actif' && niveauDe(x) >= 2);
+  if (avant) {
+    for (const el of urgents) {
+      if (!vus.has(String(el.id))) {
+        if ('Notification' in window && Notification.permission === 'granted') {
+          new Notification(`Jarvis · ${niveauDe(el) >= 3 ? 'Critique' : 'Important'}`, { body: el.titre });
+        }
+        if (window.jarvisAnnoncer) window.jarvisAnnoncer(el);
+      }
+    }
+  }
+  localStorage.setItem('jarvis_vus', JSON.stringify(urgents.map((x) => String(x.id))));
+}
+
+// ----- Démarrage -------------------------------------------------------------
+document.addEventListener('DOMContentLoaded', () => {
+  charger();
+  setInterval(() => { if ($('#fond-fenetre').hidden) charger(); }, 20000);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+});
+
+// Accès pour la voix (jarvis-voix.js)
+window.jarvis = {
+  faire,
+  charger,
+  naviguer(v) { vue = v; rendre(); changementDeVue(); },
+  rechercher(t) { filtre = t; $('#recherche').value = t; rendre(); },
+  toast,
+  donnees: () => D,
+};

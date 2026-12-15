@@ -216,22 +216,9 @@ function rendreNavigation() {
   }).join('');
   const pages = VUES.filter(([id]) => id !== 'tableau').map(([id, l]) => ligne(id, l, `data-vue="${id}"`, nb[id])).join('');
   $('#menu-items').innerHTML = ligne('priorites', 'Vue d’ensemble', 'data-vue="apercu"', '') + '<hr>' + zones + '<hr>' + pages;
-  $('#menu-nom').textContent = idSelection() === 'apercu' ? 'Jarvis' : (titreSelection() || 'Jarvis');
   $('#menu-orbe').style.setProperty('--c', COULEURS[vue === 'tableau' ? (zoneOuverte || 'priorites') : vue] || '#9fd8ff');
 }
-function menuOuvrir(ouvrir) {
-  const liste = $('#menu-liste'), btn = $('#menu-btn');
-  const deja = !liste.hidden;
-  if (ouvrir === deja) return;
-  liste.hidden = !ouvrir;
-  document.body.classList.toggle('menu-ouvert', ouvrir);
-  if (!ouvrir) cerveau3d?.survoler(null);
-  btn.setAttribute('aria-expanded', String(ouvrir));
-  if (ouvrir && mouvementActif()) {
-    gsap.fromTo(liste, { opacity: 0, y: -8, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: 0.24, ease: 'power3.out', clearProps: 'transform,opacity' });
-    gsap.from('#menu-items .menu-item', { opacity: 0, x: -10, duration: 0.26, ease: 'power2.out', stagger: 0.022, clearProps: 'transform,opacity' });
-  }
-}
+function menuOuvrir() {}   // le menu est toujours visible
 function choisir(id) {
   menuOuvrir(false);
   if (id === 'apercu' || id === 'tableau') { vue = 'tableau'; zoneOuverte = null; }
@@ -398,7 +385,7 @@ function demarrerReseau() {
         cerveau3d = window.Cerveau3D.creer(calque, {
           eco: eco === null ? undefined : eco === '1',
           onSurvol: (id) => { zoneSurvol = id; marquerSurvol(id); },
-          onClic: (id) => { if (id) choisir(id); else { menuOuvrir(false); fermerTiroir(); } },
+          onClic: (id) => { if (id) choisir(id); else fermerTiroir(); },
           onEtiquettes: placerEtiquettes,
           onPerdu: () => { window.__sans3d = true; cerveau3d = null; demarrerReseau(); },
         });
@@ -1109,7 +1096,7 @@ listeMenu.addEventListener('pointermove', (ev) => {
   listeMenu.querySelectorAll('.menu-item').forEach((it) => {
     const r = it.getBoundingClientRect();
     const d = (ev.clientY - (r.top + r.height / 2)) / 58;
-    gsap.to(it, { scale: 1 + 0.22 * Math.exp(-d * d), transformOrigin: '0 50%', duration: 0.18, ease: 'power2.out', overwrite: 'auto' });
+    gsap.to(it, { scale: 1 + 0.3 * Math.exp(-d * d), transformOrigin: '0 50%', duration: 0.18, ease: 'power2.out', overwrite: 'auto' });
   });
 });
 listeMenu.addEventListener('pointerleave', () => {
@@ -1119,8 +1106,6 @@ listeMenu.addEventListener('pointerover', (ev) => {
   const it = ev.target.closest('.menu-item');
   cerveau3d?.survoler(it && it.dataset.region ? it.dataset.region : null);
 });
-$('#menu-btn').addEventListener('click', () => menuOuvrir($('#menu-liste').hidden));
-document.addEventListener('pointerdown', (ev) => { if (!ev.target.closest('#menu')) menuOuvrir(false); });
 $('#btn-actualiser').addEventListener('click', () => faire('actualiser'));
 $('#btn-ajout').addEventListener('click', () => ouvrirModal('ajout'));
 $('#btn-quitter-demo').addEventListener('click', () => changerMode(false));
@@ -1137,7 +1122,7 @@ $('#btn-alertes').addEventListener('click', async () => {
 });
 $('#recherche').addEventListener('input', (ev) => { filtre = ev.target.value; rendre(); });
 document.addEventListener('keydown', (ev) => {
-  if (ev.key === 'Escape') { fermerFenetre(); if (!$('#menu-liste').hidden) menuOuvrir(false); else fermerTiroir(); }
+  if (ev.key === 'Escape') { fermerFenetre(); fermerTiroir(); }
   if (ev.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
     ev.preventDefault();
     $('#recherche').focus();

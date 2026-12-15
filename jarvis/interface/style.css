@@ -543,3 +543,40 @@ body.menu-ouvert.volet-ouvert .scene .cerveau-calque { transform: translateX(0);
 @media (max-width: 900px) { body.menu-ouvert .scene .cerveau-calque { transform: translateX(10vw); } }
 body.menu-ouvert .centre { opacity: 0; pointer-events: none; }
 .menu-liste { overflow-x: hidden; padding: 8px 18px 8px 8px; }
+
+/* v5.2 : menu permanent, à gauche, au premier plan, sans boîte */
+.marque { position: fixed; z-index: 60; top: max(20px, env(safe-area-inset-top)); left: 28px; display: flex; align-items: center; gap: 10px; font: 600 17px/1 var(--ronde); letter-spacing: 0.04em; color: #f2f6fc; }
+.menu { position: fixed; z-index: 58; left: 20px; top: 50%; transform: translateY(-50%); max-height: calc(100vh - 150px); }
+.menu-liste { position: static; display: block; width: 260px; max-height: calc(100vh - 150px); padding: 6px 14px 6px 8px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
+  background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.menu-liste::-webkit-scrollbar { display: none; }
+.menu-item { min-height: 40px; font-size: 17px; text-shadow: 0 1px 12px rgba(4, 8, 18, 0.95), 0 0 3px rgba(4, 8, 18, 0.9); border-radius: 14px; }
+.menu-item:hover { background: none; }
+.menu-item[aria-current="page"] { background: color-mix(in srgb, var(--c) 16%, transparent); }
+.menu-liste hr { margin: 8px 12px; }
+.menu-pied { padding: 8px 12px 0; }
+.menu-pied .demo { border-top: 0; padding-top: 0; }
+.menu-pied .statut { font-size: 11px; text-shadow: 0 1px 8px #04081a; }
+.scene .cerveau-calque { transform: translateX(9vw); }
+body.volet-ouvert .scene .cerveau-calque { transform: translateX(-4vw); }
+body.menu-ouvert .centre { opacity: 1; pointer-events: auto; }
+.centre { left: 20px; }
+body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
+@media (max-width: 900px) {
+  .marque { left: 16px; top: max(18px, env(safe-area-inset-top)); }
+  .menu { left: 8px; top: 74px; transform: none; max-height: calc(100vh - 290px); }
+  .menu-liste { width: 200px; }
+  .menu-item { min-height: 38px; font-size: 15.5px; }
+  .scene .cerveau-calque { transform: translateX(14vw); }
+  body.volet-ouvert .scene .cerveau-calque { transform: translateY(-16vh); }
+  body.volet-ouvert .menu { display: none; }
+  .centre { padding-right: 72px; }
+}
+.menu-liste { width: 300px; }
+.menu-item .val { white-space: nowrap; }
+.centre { left: auto; right: 96px; bottom: 22px; width: min(330px, calc(100vw - 140px)); }
+@media (max-width: 900px) {
+  .menu-liste { width: 236px; }
+  .centre { right: 84px; bottom: 16px; width: auto; padding: 10px 16px; }
+  .centre .synthese, .centre .budget { display: none; }
+}

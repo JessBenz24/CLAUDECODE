@@ -108,12 +108,12 @@ varying vec3 vCol; varying float vA;
 void main() {
   int r = int(aRegion + 0.5);
   float f = uForce[r];
-  float tw = 0.5 + 0.5 * sin(uTime * (0.6 + aGraine * 1.4) + aGraine * 40.0);
+  float tw = 0.5;   // lumière stable : plus de scintillement permanent
   float onde = uMic * max(sin(length(position) * 9.0 - uTime * 5.0), 0.0);
   float cascade = uActivite * step(0.8, fract(aGraine * 7.0 + uTime * 0.8));
   float lum = (0.26 + 0.3 * tw) * uVis[r] + f * 0.9 + cascade * 0.9 + onde * 0.9 + uMot * 0.45;
   vCol = couleurDe(r); vA = clamp(lum, 0.0, 1.5);
-  vec4 mv = modelViewMatrix * vec4(position * (1.0 + 0.012 * sin(uTime * 0.8)), 1.0);
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mv;
   gl_PointSize = aTaille * 0.03 * uPx * uEchelle * (1.0 + f * 0.7 + onde * 0.5) / -mv.z;
 }`;
@@ -227,8 +227,36 @@ export function creer(conteneur, options = {}) {
   gImp.setAttribute('aAlpha', new Float32BufferAttribute(impAlpha, 1).setUsage(DynamicDrawUsage));
   const impulsionsPoints = new Points(gImp, matLueur); impulsionsPoints.frustumCulled = false;
 
+  // Cœur : une source lumineuse blanche, fixe, au centre ; des fibres partent vers chaque région
+  const gCoeur = new BufferGeometry();
+  const cc = REGIONS.priorites.centre;
+  const halos = [[1.1, 0.1, [0.45, 0.65, 1.0]], [0.62, 0.2, [0.6, 0.8, 1.0]], [0.3, 0.45, [0.85, 0.94, 1.0]], [0.12, 0.8, [1, 1, 1]], [0.05, 1.0, [1, 1, 1]]];
+  gCoeur.setAttribute('position', new Float32BufferAttribute(halos.flatMap(() => cc), 3));
+  gCoeur.setAttribute('aTaille', new Float32BufferAttribute(halos.map((h) => h[0] * 0.8), 1));
+  gCoeur.setAttribute('aCouleur', new Float32BufferAttribute(halos.flatMap((h) => h[2]), 3));
+  gCoeur.setAttribute('aAlpha', new Float32BufferAttribute(halos.map((h) => h[1]), 1));
+  const coeur = new Points(gCoeur, matLueur); coeur.frustumCulled = false;
+  const fibres = []; const fibresR = [];
+  ORDRE.forEach((id, ri) => {
+    if (id === 'priorites') return;
+    const [x, y, z] = REGIONS[id].centre;
+    for (let f = 0; f < 3; f++) {
+      const dx = (rnd() - 0.5) * 0.28, dy = (rnd() - 0.5) * 0.28, dz = (rnd() - 0.5) * 0.28;
+      let p0 = [cc[0], cc[1], cc[2]];
+      for (let k = 1; k <= 10; k++) {
+        const u = k / 10, b = Math.sin(u * Math.PI);
+        const p1 = [cc[0] + (x - cc[0]) * u + dx * b, cc[1] + (y - cc[1]) * u + dy * b, cc[2] + (z - cc[2]) * u + dz * b];
+        fibres.push(...p0, ...p1); fibresR.push(ri, ri); p0 = p1;
+      }
+    }
+  });
+  const gFibres = new BufferGeometry();
+  gFibres.setAttribute('position', new Float32BufferAttribute(fibres, 3));
+  gFibres.setAttribute('aRegion', new Float32BufferAttribute(fibresR, 1));
+  const fibresLignes = new LineSegments(gFibres, matLignes); fibresLignes.frustumCulled = false;
+
   const groupe = new Object3D();
-  groupe.add(lignes, points, lueur, instances, impulsionsPoints);
+  groupe.add(lignes, fibresLignes, points, coeur, lueur, instances, impulsionsPoints);
   scene.add(groupe);
 
   // ----- État -----------------------------------------------------------------------------------------

@@ -765,3 +765,11 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
 .groupe-tete { font-size: inherit; }
 @media (min-width: 901px) { body:has(.volet-rdv) .groupe-tete, body:has(.volet-rdv) .menu-item { min-height: 34px; } }
 @media (max-width: 900px) { .groupe-tete, .menu-item { min-height: 38px; } }
+
+/* v6.13 — mini-réseau à la place de la barre verticale */
+.menu-liste { position: relative; }
+.menu-reseau { position: absolute; left: 0; top: 0; width: 46px; pointer-events: none; z-index: 0; }
+#menu-items::before, .menu-item .tic, .groupe-tete .tic { display: none !important; }
+.menu-item, .groupe-tete { padding-left: 52px; }
+@media (max-width: 900px) { .menu-reseau { display: none; } body.volet-ouvert .menu-item { padding-left: 14px; } .menu-item, .groupe-tete { padding-left: 46px; } }
+@media (min-width: 901px) { body:has(.volet-rdv) .menu-item, body:has(.volet-rdv) .groupe-tete { padding-left: 46px; } }

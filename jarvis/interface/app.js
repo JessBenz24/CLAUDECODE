@@ -1259,6 +1259,80 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // Accès pour la voix (jarvis-voix.js)
+
+// ----- Mini-réseau du menu : un petit cerveau-réseau qui remplace la barre verticale ----------
+// Un nœud par ligne visible (onglets et menus déroulants traités de la même façon), reliés par
+// des liens courbes qui bougent doucement, comme dans le cerveau principal.
+(function menuReseau() {
+  const liste = document.getElementById('menu-liste');
+  if (!liste) return;
+  const canvas = document.createElement('canvas');
+  canvas.className = 'menu-reseau';
+  canvas.setAttribute('aria-hidden', 'true');
+  liste.prepend(canvas);
+  const ctx = canvas.getContext('2d');
+  const calme = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let survol = null;
+  liste.addEventListener('mouseover', (ev) => { survol = ev.target.closest('.menu-item, .groupe-tete'); });
+  liste.addEventListener('mouseleave', () => { survol = null; });
+  const L = 46;
+  function dessiner(ms) {
+    if (document.hidden) return requestAnimationFrame(dessiner);
+    const r = liste.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const h = Math.round(r.height);
+    if (canvas.width !== L * dpr || canvas.height !== h * dpr) { canvas.width = L * dpr; canvas.height = h * dpr; canvas.style.height = h + 'px'; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, L, h);
+    const t = calme ? 0 : ms / 1000;
+    const lignes = [...liste.querySelectorAll('.menu-item, .groupe-tete')].filter((el) => {
+      const g = el.closest('.groupe');
+      return el.offsetHeight > 0 && !(g && !g.classList.contains('ouvert'));
+    });
+    const noeuds = lignes.map((el, i) => {
+      const b = el.getBoundingClientRect();
+      const actif = el.getAttribute('aria-current') === 'page' || (el.classList.contains('groupe-tete') && el.getAttribute('aria-expanded') === 'true');
+      const c = el.classList.contains('groupe-tete') ? '#2f7fd8' : (el.style.getPropertyValue('--c') || '#2f7fd8').trim();
+      return { x: 17 + Math.sin(t * 0.8 + i * 1.9) * 5.5, y: b.top - r.top + b.height / 2 + Math.cos(t * 0.65 + i * 2.3) * 2.4, c, actif, vol: el === survol };
+    });
+    ctx.lineCap = 'round';
+    const lien = (a, b, k, al) => {
+      const mx = (a.x + b.x) / 2 + Math.sin(t * 0.5 + k) * 7 + (k % 2 ? 9 : -2);
+      const my = (a.y + b.y) / 2;
+      const g = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+      g.addColorStop(0, a.c); g.addColorStop(1, b.c);
+      ctx.globalAlpha = al; ctx.strokeStyle = g; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(mx, my, b.x, b.y); ctx.stroke();
+      return [mx, my];
+    };
+    for (let i = 0; i < noeuds.length - 1; i++) {
+      const [mx, my] = lien(noeuds[i], noeuds[i + 1], i, 0.55);
+      if (!calme) {                                   // une impulsion lumineuse qui voyage sur le lien
+        const u = (t * 0.45 + i * 0.37) % 1, a = noeuds[i], b = noeuds[i + 1];
+        const x = (1 - u) * (1 - u) * a.x + 2 * (1 - u) * u * mx + u * u * b.x;
+        const y = (1 - u) * (1 - u) * a.y + 2 * (1 - u) * u * my + u * u * b.y;
+        ctx.globalAlpha = 0.9; ctx.fillStyle = '#fff'; ctx.shadowColor = a.c; ctx.shadowBlur = 8;
+        ctx.beginPath(); ctx.arc(x, y, 1.6, 0, 6.3); ctx.fill(); ctx.shadowBlur = 0;
+      }
+      if (i < noeuds.length - 2 && i % 2 === 0) lien(noeuds[i], noeuds[i + 2], i + 40, 0.22);
+    }
+    for (const n of noeuds) {
+      const rayon = n.vol ? 5.2 : n.actif ? 4.6 : 3;
+      const halo = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, rayon * 3.4);
+      halo.addColorStop(0, n.c); halo.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.globalAlpha = n.actif || n.vol ? 0.5 : 0.28; ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(n.x, n.y, rayon * 3.4, 0, 6.3); ctx.fill();
+      ctx.globalAlpha = 1; ctx.fillStyle = n.c;
+      ctx.beginPath(); ctx.arc(n.x, n.y, rayon, 0, 6.3); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.beginPath(); ctx.arc(n.x - rayon * 0.3, n.y - rayon * 0.3, rayon * 0.35, 0, 6.3); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(dessiner);
+  }
+  requestAnimationFrame(dessiner);
+})();
+
 window.jarvis = {
   faire,
   charger,

@@ -228,8 +228,9 @@ function rendreNavigation() {
   };
   $('#menu-items').innerHTML = ligne('apercu', 'Vue d’ensemble', 'data-vue="apercu"', '')
     + ['priorites', 'rdv', 'paiements', 'colis'].map(zoneLigne).join('')
+    + pageLigne('evolution')
     + groupe('suivi', 'Suivi', ['statistiques', 'en_cours', 'a_verifier'])
-    + groupe('plus', 'Plus', ['newsletters', 'termine', 'evolution']);
+    + groupe('plus', 'Plus', ['newsletters', 'termine']);
 }
 let groupesOuverts = { suivi: false, plus: false };
 $('#menu-items').addEventListener('click', (ev) => {

@@ -209,14 +209,13 @@ function rendreNavigation() {
   const nb = { a_verifier: nbVerif || '', evolution: nbEvol || '' };
   const actif = idSelection();
   const ligne = (id, libelle, attr, valeur) => `<button class="menu-item" role="menuitem" data-region="${REGION_VUE[id] || (ZONES.some((z) => z.id === id) ? id : '')}" ${attr} style="--c:${COULEURS[id] || '#9fd8ff'}"
-      ${actif === id ? 'aria-current="page"' : ''}><i class="pastille" aria-hidden="true"></i><span class="nom">${e(libelle)}</span>${valeur !== '' && valeur != null ? `<span class="val">${e(valeur)}</span>` : ''}</button>`;
+      ${actif === id ? 'aria-current="page"' : ''}><i class="tic" aria-hidden="true"></i><span class="nom">${e(libelle)}</span>${valeur !== '' && valeur != null ? `<span class="val">${e(valeur)}</span>` : ''}</button>`;
   const zones = ZONES.filter((z) => z.id !== 'verifier').map((z) => {
     const items = elementsZone(z.id);
     return ligne(z.id, z.nom, `data-zone="${z.id}"`, z.id === 'paiements' ? euros(somme(items)) : items.length);
   }).join('');
   const pages = VUES.filter(([id]) => id !== 'tableau').map(([id, l]) => ligne(id, l, `data-vue="${id}"`, nb[id])).join('');
   $('#menu-items').innerHTML = ligne('priorites', 'Vue d’ensemble', 'data-vue="apercu"', '') + '<hr>' + zones + '<hr>' + pages;
-  $('#menu-orbe').style.setProperty('--c', COULEURS[vue === 'tableau' ? (zoneOuverte || 'priorites') : vue] || '#9fd8ff');
 }
 function menuOuvrir() {}   // le menu est toujours visible
 function choisir(id) {
@@ -1095,12 +1094,13 @@ listeMenu.addEventListener('pointermove', (ev) => {
   if (reduireMouvement) return;
   listeMenu.querySelectorAll('.menu-item').forEach((it) => {
     const r = it.getBoundingClientRect();
-    const d = (ev.clientY - (r.top + r.height / 2)) / 58;
-    gsap.to(it, { scale: 1 + 0.3 * Math.exp(-d * d), transformOrigin: '0 50%', duration: 0.18, ease: 'power2.out', overwrite: 'auto' });
+    const d = (ev.clientY - (r.top + r.height / 2)) / 60;
+    const w = Math.exp(-d * d);
+    gsap.to(it, { scale: 1 + 0.26 * w, x: 16 * w, rotationY: -16 * w, transformPerspective: 600, transformOrigin: '0 50%', duration: 0.2, ease: 'power2.out', overwrite: 'auto' });
   });
 });
 listeMenu.addEventListener('pointerleave', () => {
-  if (!reduireMouvement) gsap.to('#menu-items .menu-item', { scale: 1, duration: 0.25, ease: 'power2.out', overwrite: 'auto' });
+  if (!reduireMouvement) gsap.to('#menu-items .menu-item', { scale: 1, x: 0, rotationY: 0, duration: 0.3, ease: 'power2.out', overwrite: 'auto' });
 });
 listeMenu.addEventListener('pointerover', (ev) => {
   const it = ev.target.closest('.menu-item');

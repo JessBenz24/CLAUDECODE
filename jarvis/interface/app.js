@@ -611,9 +611,23 @@ function majScene() {
   }
   const c = $('#compteur-prio');
   c.textContent = prioritaires.length;
-  $('#synthese').textContent = D.synthese || '';
   const budget = D.budget || {};
-  $('#budget-ia').textContent = `Budget IA ${euros(budget.utilise || 0)} / ${budget.maximum ?? 20} €`;
+  const auj = iso(new Date());
+  const rdvAuj = parType(liste, 'rendez_vous').filter((x) => (x.date_debut || '').slice(0, 10) === auj).length;
+  const aPayer = somme(parType(liste, 'paiement'));
+  const nbVerif = (D.a_verifier?.propositions || []).length;
+  const pluriel = (n, un, plus) => `${n} ${n > 1 ? plus : un}`;
+  const lignes = [
+    ['critique', pluriel(prioritaires.filter((x) => niveauDe(x) >= 3).length, 'point critique', 'points critiques'), prioritaires.some((x) => niveauDe(x) >= 3)],
+    ['important', pluriel(prioritaires.filter((x) => niveauDe(x) === 2).length, 'important', 'importants'), true],
+    ['rdv', pluriel(rdvAuj, 'rendez-vous aujourd’hui', 'rendez-vous aujourd’hui'), true],
+    ['paiement', `${euros(aPayer)} à payer`, aPayer > 0],
+    ['repondre', pluriel(parType(liste, 'a_repondre').length, 'mail à répondre', 'mails à répondre'), true],
+    ['verifier', `${nbVerif} à vérifier`, nbVerif > 0],
+    ['budget', `Budget IA ${euros(budget.utilise || 0)} / ${budget.maximum ?? 20} €`, true],
+  ];
+  const html = lignes.filter((l) => l[2]).map((l) => `<li class="pt-${l[0]}"><i aria-hidden="true"></i><span>${e(l[1])}</span></li>`).join('');
+  if ($('#points').innerHTML !== html) $('#points').innerHTML = html;
   $('#cerveau').classList.toggle('focus', Boolean(regionActive()));
   pousserDonnees3D();
 }

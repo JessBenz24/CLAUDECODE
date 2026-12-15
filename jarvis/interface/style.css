@@ -571,3 +571,29 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
   .centre .synthese, .centre .budget { display: none; }
 }
 @media (max-width: 600px) { .recherche, .champ input, .champ select, .champ textarea { font-size: 16px; } }
+
+/* v6.1 : le compteur est une pastille ; la liste à puces se déplie au survol, vers le haut, loin du cerveau */
+.centre { left: 26px; right: auto; bottom: 22px; width: auto; padding: 0; background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px; z-index: 57; }
+.pastille-compteur { display: inline-flex; align-items: baseline; gap: 10px; padding: 10px 20px 10px 16px; border-radius: 999px; border: 1px solid var(--bord-verre); background: var(--verre-clair);
+  -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%); box-shadow: 0 8px 24px rgba(40, 70, 120, 0.12), inset 0 1px 0 #fff;
+  transition: transform 220ms var(--ease-out), background-color 200ms ease; transform-origin: 0 100%; }
+.pastille-compteur .chiffre { font: 600 26px/1 "Unbounded Jarvis", var(--ronde); color: #0c1a2e; }
+.pastille-compteur .libelle { font: 500 13px/1 var(--ronde); color: var(--texte-2); }
+.centre:hover .pastille-compteur, .centre:focus-within .pastille-compteur { background: #fff; transform: scale(1.04); }
+.points { list-style: none; margin: 0; padding: 0 6px; display: flex; flex-direction: column; gap: 2px; max-height: 0; opacity: 0; overflow: hidden; pointer-events: none;
+  transition: max-height 320ms var(--ease-out), opacity 220ms ease; }
+.centre:hover .points, .centre:focus-within .points { max-height: 320px; opacity: 1; pointer-events: auto; }
+.points li { display: flex; align-items: center; gap: 12px; padding: 5px 4px; font: 500 14px/1.2 var(--ronde); color: var(--texte); transform-origin: 0 50%;
+  text-shadow: 0 1px 0 #fff, 0 0 12px rgba(255, 255, 255, 0.95); transition: transform 200ms var(--ease-out); cursor: default; }
+.points li i { width: 9px; height: 9px; border-radius: 50%; background: var(--p); box-shadow: 0 0 0 3px color-mix(in srgb, var(--p) 18%, transparent); flex: none;
+  transition: transform 220ms var(--ease-out), box-shadow 220ms ease; }
+.points li:hover { transform: scale(1.1); }
+.points li:hover i { transform: scale(1.9); box-shadow: 0 0 0 4px color-mix(in srgb, var(--p) 22%, transparent), 0 0 14px color-mix(in srgb, var(--p) 55%, transparent); }
+.pt-critique { --p: #e5253a; } .pt-important { --p: #ff7a1a; } .pt-rdv { --p: #12b886; } .pt-paiement { --p: #2f7fd8; }
+.pt-repondre { --p: #7c5cf0; } .pt-verifier { --p: #e83e9b; } .pt-budget { --p: #7a8699; } .pt-budget span { color: var(--texte-3); font-size: 12px; }
+@media (max-width: 900px) { .centre { left: 12px; right: auto; bottom: 14px; width: auto; padding: 0; } }
+.centre { z-index: 62; }
+.points { border-radius: 22px; background: rgba(255, 255, 255, 0.88); border: 1px solid transparent; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); transition: max-height 320ms var(--ease-out), opacity 220ms ease, padding 220ms ease; }
+.centre:hover .points, .centre:focus-within .points { padding: 12px 18px 12px 12px; border-color: #fff; box-shadow: 0 14px 40px rgba(40, 70, 120, 0.16); }
+.points li { text-shadow: none; }

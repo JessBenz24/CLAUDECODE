@@ -45,12 +45,13 @@
     <button class="rond" id="btn-actualiser" title="Actualiser" aria-label="Actualiser">&#8635;</button>
   </div>
 
-  <!-- Compteur discret en bas à gauche -->
-  <button class="centre" id="centre" data-zone="priorites" aria-label="Voir les tâches à traiter en priorité">
-    <span class="chiffre" id="compteur-prio">0</span><span class="libelle">à traiter</span>
-    <span class="synthese" id="synthese"></span>
-    <span class="budget" id="budget-ia"></span>
-  </button>
+  <!-- Compteur : une pastille en bas à gauche, qui se déplie en liste au survol -->
+  <div class="centre" id="centre">
+    <ul class="points" id="points" aria-label="Détail des tâches à traiter"></ul>
+    <button class="pastille-compteur" data-zone="priorites" aria-label="Voir les tâches à traiter en priorité">
+      <span class="chiffre" id="compteur-prio">0</span><span class="libelle">à traiter</span>
+    </button>
+  </div>
 
   <!-- Le volet de verre : la page de la rubrique choisie, posée sur la région du cerveau -->
   <section class="volet" id="volet" hidden aria-labelledby="volet-nom">

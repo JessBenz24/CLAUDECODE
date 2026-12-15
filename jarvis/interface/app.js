@@ -354,7 +354,7 @@ function ligneColis(el) {
 // ----- Zones du cerveau : chaque rubrique occupe une région -----------------
 // Positions en pourcentage de la scène ; zoneAt() reprend le même découpage pour le survol du canvas.
 const ZONES = [
-  { id: 'priorites', nom: 'À traiter en priorité', x: 50, y: 50 },
+  { id: 'priorites', nom: 'À traiter', x: 50, y: 50 },
   { id: 'paiements', nom: 'Paiements', x: 16, y: 44 },
   { id: 'rdv', nom: 'Calendrier', x: 84, y: 44 },
   { id: 'infos', nom: 'Infos importantes', x: 50, y: 13 },

@@ -17,7 +17,7 @@ const VUES = [
   ['tableau', 'Tableau'], ['en_cours', 'En cours'], ['a_verifier', 'À vérifier'], ['calendrier', 'Calendrier'],
   ['statistiques', 'Statistiques'], ['newsletters', 'Newsletters'], ['termine', 'Terminé'], ['evolution', 'Évolution'],
 ];
-const COULEURS = { priorites: '#f5a300', paiements: '#2f7fd8', rdv: '#12b886', infos: '#7c5cf0', colis: '#12a4d0', verifier: '#e83e9b',
+const COULEURS = { apercu: '#f5a300', priorites: '#f5a300', paiements: '#2f7fd8', rdv: '#12b886', infos: '#7c5cf0', colis: '#12a4d0', verifier: '#e83e9b',
   a_verifier: '#e83e9b', en_cours: '#f08a1c', calendrier: '#12b886', statistiques: '#2f7fd8', newsletters: '#7c5cf0', termine: '#7a8699', evolution: '#e83e9b' };
 // Région du cerveau survolée par la caméra quand on ouvre une page
 const REGION_VUE = { en_cours: 'priorites', a_verifier: 'verifier', calendrier: 'rdv', statistiques: 'paiements', newsletters: 'infos', evolution: 'verifier' };
@@ -33,7 +33,7 @@ const CATEGORIES_LIBELLES = {
 };
 
 let D = null;              // dernières données reçues du serveur
-let vue = 'tableau';
+let vue = 'apercu';
 let filtre = '';
 let moisCal = new Date();
 let jourChoisi = iso(new Date());
@@ -146,8 +146,9 @@ async function charger() {
 let derniereRegion;
 let dernierVueId = null;
 function regionActive() { return vue === 'tableau' ? zoneOuverte : (REGION_VUE[vue] ?? null); }
-function idSelection() { return vue === 'tableau' ? (zoneOuverte || 'apercu') : vue; }
+function idSelection() { return vue === 'tableau' ? (zoneOuverte || 'cerveau') : vue; }
 function titreSelection() {
+  if (vue === 'apercu') return 'Vue d’ensemble';
   if (vue === 'tableau') return zoneOuverte ? ZONES.find((z) => z.id === zoneOuverte).nom : '';
   return (VUES.find(([id]) => id === vue) || [])[1] || '';
 }
@@ -169,6 +170,7 @@ function rendre() {
   const etaitOuvert = !volet.hidden;
   const id = config ? 'config' : idSelection();
   const teinte = COULEURS[config ? 'priorites' : (vue === 'tableau' ? zoneOuverte : vue)] || '#9fd8ff';
+  volet.classList.toggle('large', !config && (vue === 'apercu' || vue === 'calendrier' || zoneOuverte === 'rdv'));
   volet.style.setProperty('--teinte', teinte);
   document.body.classList.toggle('volet-ouvert', ouvert);
   volet.hidden = !ouvert;
@@ -179,7 +181,7 @@ function rendre() {
   if (config) html = ecranConfig();
   else if (vue === 'tableau') html = zoneOuverte ? vueZone(zoneOuverte) : '';
   else {
-    const vues = { en_cours: vueEnCours, a_verifier: vueVerifier, calendrier: vueCalendrier,
+    const vues = { apercu: vueApercu, en_cours: vueEnCours, a_verifier: vueVerifier, calendrier: vueCalendrier,
       statistiques: vueStats, newsletters: vueNewsletters, termine: vueTermine, evolution: vueEvolution };
     html = (vues[vue] || vueEnCours)();
   }
@@ -223,7 +225,7 @@ function rendreNavigation() {
         <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="groupe-corps"><div>${ids.map(pageLigne).join('')}</div></div></div>`;
   };
-  $('#menu-items').innerHTML = ligne('priorites', 'Vue d’ensemble', 'data-vue="apercu"', '')
+  $('#menu-items').innerHTML = ligne('apercu', 'Vue d’ensemble', 'data-vue="apercu"', '')
     + ['priorites', 'rdv', 'infos', 'paiements', 'colis'].map(zoneLigne).join('')
     + groupe('suivi', 'Suivi', ['statistiques', 'en_cours', 'a_verifier'])
     + groupe('plus', 'Plus', ['calendrier', 'newsletters', 'termine', 'evolution']);
@@ -241,14 +243,15 @@ $('#menu-items').addEventListener('click', (ev) => {
 function menuOuvrir() {}   // le menu est toujours visible
 function choisir(id) {
   menuOuvrir(false);
-  if (id === 'apercu' || id === 'tableau') { vue = 'tableau'; zoneOuverte = null; }
+  if (id === 'apercu') { vue = 'apercu'; zoneOuverte = null; }
+  else if (id === 'tableau' || id === 'cerveau') { vue = 'tableau'; zoneOuverte = null; }
   else if (id === 'verifier' || id === 'a_verifier') { vue = 'a_verifier'; zoneOuverte = null; }
   else if (ZONES.some((z) => z.id === id)) { vue = 'tableau'; zoneOuverte = id; }
   else { vue = id; zoneOuverte = null; }
   rendre();
 }
 const ouvrirTiroir = choisir;
-const fermerTiroir = () => { if (idSelection() !== 'apercu') choisir('apercu'); };
+const fermerTiroir = () => { if (idSelection() !== 'cerveau') choisir('cerveau'); };
 
 function correspond(el) {
   if (!filtre) return true;
@@ -653,8 +656,43 @@ function majScene() {
   pousserDonnees3D();
 }
 
+
+// Vue d'ensemble : un tableau de bord avec l'essentiel (agenda, à traiter, paiements, colis)
+function miniLigne(zone, niv, titre, sous, droite = '') {
+  return `<button class="mini-ligne niv-${niv}" data-zone="${zone}"><span class="barre-niv" aria-hidden="true"></span>
+    <span class="ml-corps"><span class="ml-titre">${e(titre)}</span><span class="ml-sous">${e(sous)}</span></span>${droite ? `<span class="ml-droite">${e(droite)}</span>` : ''}</button>`;
+}
+function carteDash(zone, titre, nombre, contenu, pied = '') {
+  return `<section class="carte-dash" style="--c:${COULEURS[zone]}" data-anim="d-${zone}">
+    <header><i aria-hidden="true"></i><h3>${e(titre)}</h3><span class="nb">${e(nombre)}</span>
+      <button class="voir" data-zone="${zone}">Tout voir</button></header>
+    <div class="dash-liste">${contenu || '<p class="vide-hud">Rien pour le moment.</p>'}</div>${pied}</section>`;
+}
+function vueApercu() {
+  const liste = actifs();
+  const auj = iso(new Date());
+  const rdvs = parType(liste, 'rendez_vous').filter((x) => x.date_debut && x.date_debut.slice(0, 10) >= auj).sort((x, y) => x.date_debut.localeCompare(y.date_debut));
+  const prio = liste.filter((x) => niveauDe(x) >= 1).sort(parPriorite);
+  const pay = parType(liste, 'paiement').sort((x, y) => (x.echeance || '').localeCompare(y.echeance || ''));
+  const colis = parType(liste, 'colis');
+  const jourLib = (d) => jourDe(d)?.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }) || '';
+  const agenda = rdvs.slice(0, 4).map((x) => miniLigne('rdv', niveauDe(x), x.titre, `${jourLib(x.date_debut)} · ${x.lieu || 'Lieu non précisé'}`, heure(x.date_debut))).join('');
+  const aTraiter = prio.slice(0, 5).map((x) => miniLigne('priorites', niveauDe(x), x.titre, NIVEAU_LIBELLE[niveauDe(x)] + (x.raison ? ' · ' + x.raison : ''), x.montant ? euros(x.montant) : '')).join('');
+  const aPayer = pay.slice(0, 4).map((x) => miniLigne('paiements', niveauDe(x), x.titre, `${x.expediteur || ''} · ${compte(x.echeance)}`, x.montant ? euros(x.montant) : '')).join('');
+  const enCours = colis.slice(0, 4).map((x) => miniLigne('colis', niveauDe(x), x.titre, `${x.transporteur || ''} · ${STATUT_COLIS[x.statut_colis] || 'En cours'}`)).join('');
+  const mois = majuscule(new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }));
+  return `<div class="dash">
+    <p class="dash-date">${e(mois)}</p>
+    ${carteDash('rdv', 'Agenda', rdvs.length, agenda)}
+    ${carteDash('priorites', 'À traiter', prio.length, aTraiter)}
+    ${carteDash('paiements', 'Paiements à réaliser', euros(somme(pay)), aPayer)}
+    ${carteDash('colis', 'Colis en cours', colis.length, enCours)}
+  </div>`;
+}
+
 // Contenu du volet quand on choisit une zone : la liste de ses éléments
 function vueZone(id) {
+  if (id === 'rdv') return vueCalendrier('rdv');
   const items = elementsZone(id);
   return `<div class="liste-hud">${items.length ? items.map(ROW_ZONE[id]).join('') : videHud('Rien à afficher pour le moment.')}</div>`;
 }
@@ -736,7 +774,7 @@ function etapesColis(statut) {
     ${texte ? `<div class="raison">${texte}</div>` : ''}</div>`;
 }
 
-function vueCalendrier() {
+function vueCalendrier(mode = 'page') {
   const annee = moisCal.getFullYear();
   const mois = moisCal.getMonth();
   const premierJour = (new Date(annee, mois, 1).getDay() + 6) % 7;
@@ -763,18 +801,33 @@ function vueCalendrier() {
     cases += `<button class="cal-case ${cle === aujourdhui ? 'aujourdhui' : ''} ${cle === jourChoisi ? 'choisi' : ''}"
       data-jour="${cle}" aria-label="${n} ${nomMois}"><span class="cal-num">${n}</span><div class="points">${points}</div></button>`;
   }
-  const jour = (parJour[jourChoisi] || []).map((x) => carte(x.el)).join('');
-  return `
+  const entete = `
     <div class="cal-entete">
       <div style="display:flex;gap:8px;align-items:center">
         <button class="bouton" data-cal="-1" aria-label="Mois précédent">‹</button>
-        <strong style="min-width:170px;text-align:center;font-family:var(--mono);text-transform:uppercase;letter-spacing:.12em">${e(nomMois)}</strong>
+        <strong class="cal-mois">${e(nomMois)}</strong>
         <button class="bouton" data-cal="1" aria-label="Mois suivant">›</button>
       </div>
       <button class="bouton" data-cal="0">Aujourd’hui</button>
     </div>
-    <div class="cal-grille">${entetes}${cases}</div>
-    <h3 class="titre-section">Le ${e(jourDe(jourChoisi)?.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) || '')}</h3>
+    <div class="cal-grille">${entetes}${cases}</div>`;
+  const titreJour = `Le ${e(jourDe(jourChoisi)?.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) || '')}`;
+  if (mode === 'rdv') {
+    // Le calendrier d'un côté, la journée choisie de l'autre
+    const ligneJour = (el) => (el.type === 'rendez_vous' ? ligneRdv(el) : el.type === 'paiement' ? lignePaiement(el) : ligneColis(el));
+    const duJour = (parJour[jourChoisi] || []).map((x) => x.el);
+    const aVenir = actifs().filter((x) => x.type === 'rendez_vous' && x.date_debut && x.date_debut.slice(0, 10) > jourChoisi).sort((x, y) => x.date_debut.localeCompare(y.date_debut)).slice(0, 3);
+    return `<div class="rdv-deux">
+      <div class="rdv-cal">${entete}</div>
+      <div class="rdv-jour">
+        <h3 class="titre-section">${titreJour}</h3>
+        <div class="liste-hud">${duJour.length ? duJour.map(ligneJour).join('') : '<p class="vide-hud">Rien de prévu ce jour-là.</p>'}</div>
+        ${aVenir.length ? `<h3 class="titre-section">À venir</h3><div class="liste-hud">${aVenir.map(ligneRdv).join('')}</div>` : ''}
+      </div></div>`;
+  }
+  const jour = (parJour[jourChoisi] || []).map((x) => carte(x.el)).join('');
+  return `${entete}
+    <h3 class="titre-section">${titreJour}</h3>
     <div class="liste-jour">${jour || '<p class="vide">Rien ce jour-là.</p>'}</div>`;
 }
 

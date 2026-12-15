@@ -824,3 +824,13 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
   body.volet-ouvert .volet { height: calc(100vh - 150px); max-height: none; }
 }
 @media (max-width: 900px) { body.volet-ouvert .volet.volet.volet { height: calc(100vh - 150px); max-height: none; top: calc(50% + 46px); } }
+
+/* v6.19 — le menu a toujours la même taille et la même position (bureau), fenêtre ouverte ou non : plus de saut d'une page à l'autre */
+@media (min-width: 901px) {
+  .menu { left: 14px; top: 110px; transform: none; max-height: calc(100vh - 130px); }
+  .menu-item, .groupe-tete { min-height: 42px; font-size: 16px; padding-left: 50px; }
+  .menu-item .val { font-size: 12px; margin-left: 10px; }
+  .menu-liste { width: 300px; padding-right: 10px; }
+  .menu-pied { transition: opacity 240ms ease; }
+  body.volet-ouvert .menu-pied { display: block; opacity: 0; pointer-events: none; height: 0; overflow: hidden; margin: 0; }
+}

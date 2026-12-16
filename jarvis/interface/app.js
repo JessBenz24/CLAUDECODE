@@ -1338,13 +1338,6 @@ document.addEventListener('DOMContentLoaded', () => {
       return { x: 17 + Math.sin(t * 0.8 + i * 1.9) * 5.5, y: (b.top - r.top + b.height / 2) / k + Math.cos(t * 0.65 + i * 2.3) * 2.4, c, actif, vol: el === survol };
     });
     ctx.lineCap = 'round';
-    if (noeuds.length > 1) {                       // un trait fin, droit, derrière le réseau
-      const hautY = noeuds[0].y, basY = noeuds[noeuds.length - 1].y;
-      const rail = ctx.createLinearGradient(0, hautY, 0, basY);
-      rail.addColorStop(0, 'rgba(60,90,140,0)'); rail.addColorStop(0.12, 'rgba(60,90,140,0.30)'); rail.addColorStop(0.88, 'rgba(60,90,140,0.30)'); rail.addColorStop(1, 'rgba(60,90,140,0)');
-      ctx.globalAlpha = 1; ctx.strokeStyle = rail; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(17, hautY - 8); ctx.lineTo(17, basY + 8); ctx.stroke();
-    }
     const lien = (a, b, k, al) => {
       const mx = (a.x + b.x) / 2 + Math.sin(t * 0.5 + k) * 7 + (k % 2 ? 9 : -2);
       const my = (a.y + b.y) / 2;

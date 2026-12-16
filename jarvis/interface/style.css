@@ -904,7 +904,7 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
 @media (min-width: 901px) {
   .menu, body.volet-ouvert .menu { left: 14px; top: 110px; transform-origin: 0 0; transition: transform 800ms cubic-bezier(0.22, 1, 0.36, 1); will-change: auto; }
   .menu { transform: translate(30px, calc(50vh - 110px - 61%)) scale(1.22); }
-  body.volet-ouvert .menu { transform: translate(0, 0) scale(1); }
+  body.volet-ouvert .menu { transform: translate(0, calc(50vh - 110px - 50%)) scale(1); }
   .menu.menu-anime { will-change: transform; }
   .menu-item, .groupe-tete { backface-visibility: hidden; }
 }

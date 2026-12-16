@@ -11,6 +11,9 @@ DONNEES = RACINE / "donnees"
 INTERFACE = Path(__file__).resolve().parent.parent / "interface"
 
 DEFAUTS = {
+    "MAIL_FOURNISSEUR": "outlook",   # outlook ou gmail (gmail = lecture seule)
+    "GMAIL_ADRESSE": "",
+    "GMAIL_MOT_DE_PASSE_APPLI": "",
     "MICROSOFT_CLIENT_ID": "",
     "CLAUDE_API_KEY": "",
     "MODE_DEMO": "oui",

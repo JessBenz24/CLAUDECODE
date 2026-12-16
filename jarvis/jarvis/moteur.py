@@ -9,6 +9,7 @@ from . import agenda, analyse, apprentissage, classement, confidentiel, demo, em
 from . import stockage as db
 from .config import entier, oui, parser_date, reglage
 from .zones import zone_du_type
+from .gmail import Gmail
 from .outlook import Outlook
 
 journal = logging.getLogger("jarvis")
@@ -30,7 +31,7 @@ def en_silence(heure):
 
 class Moteur:
     def __init__(self):
-        self.outlook = Outlook()
+        self.outlook = Gmail() if reglage("MAIL_FOURNISSEUR").lower() == "gmail" else Outlook()
         self.statut = {"texte": "Démarrage…", "erreur": ""}
         self.dernier_cycle = ""
         self._reveil = threading.Event()
@@ -82,7 +83,7 @@ class Moteur:
             self.statut["texte"] = "Mode démonstration : données fictives"
             return
         if not self.outlook.connecte():
-            self.statut["texte"] = "Outlook n'est pas connecté"
+            self.statut["texte"] = "La messagerie n'est pas connectée"
             return
         depuis_txt = db.etat_lire("derniere_lecture")
         if depuis_txt:

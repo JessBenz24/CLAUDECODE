@@ -14,7 +14,7 @@ MOTIFS = [
     ("bloquant", "Envoi de données vers l'extérieur (exfiltration)",
      r"(exfiltrat|send (it |them |the )?(contents? )?to https?://|upload (it |them )?to|envoie[rz]? (le |les |ce )?(contenu|mails?|mots de passe|cl[ée]s?) (à|vers) )"),
     ("bloquant", "Lecture de secrets (clés, mots de passe, jetons)",
-     r"CLAUDE_API_KEY|MICROSOFT_CLIENT_ID|jeton_microsoft|jeton_acces|\.ssh|id_rsa|reglages\.txt|\.env\b|/etc/passwd"),
+     r"CLAUDE_API_KEY|GMAIL_MOT_DE_PASSE_APPLI|MICROSOFT_CLIENT_ID|jeton_microsoft|jeton_acces|\.ssh|id_rsa|reglages\.txt|\.env\b|/etc/passwd"),
     ("bloquant", "Installation ou envoi déclenchés sans validation",
      r"(without|sans) (user )?(confirmation|validation|demander)|auto-?install|installe[rz]? automatiquement"),
     ("eleve", "Exécution de commandes",

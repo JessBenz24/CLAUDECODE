@@ -41,3 +41,6 @@ n26
 bforbank
 axa-banque
 banque
+
+# Assurance maladie (jamais envoyée à l'IA). Doctolib reste analysé : ses mails servent à ajouter les rendez-vous.
+ameli

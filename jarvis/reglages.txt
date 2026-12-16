@@ -4,6 +4,11 @@
 #  Après modification, relancez Jarvis.
 # ===================================================================
 
+# Messagerie : outlook (par défaut) ou gmail. Gmail = LECTURE SEULE (voir docs/BRANCHER-GMAIL.md)
+MAIL_FOURNISSEUR=outlook
+GMAIL_ADRESSE=
+GMAIL_MOT_DE_PASSE_APPLI=
+
 # Identifiant d'application Microsoft (étape « Déclarer l'application », voir LISEZMOI.md)
 MICROSOFT_CLIENT_ID=
 

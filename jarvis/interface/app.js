@@ -1225,10 +1225,10 @@ listeMenu.addEventListener('pointermove', (ev) => {
     const g = it.closest('.groupe');
     if (g && !g.classList.contains('ouvert') && it.classList.contains('menu-item')) { gsap.set(it, { scale: 1, x: 0, rotationY: 0 }); return; }
     const r = it.getBoundingClientRect();
-    const d = (ev.clientY - (r.top + r.height / 2)) / 60;
+    const d = (ev.clientY - (r.top + r.height / 2)) / 105;   // large courbe : la taille diminue progressivement avec la distance
     const w = Math.exp(-d * d);
     const fort = !document.body.classList.contains('volet-ouvert');   // fenêtre ouverte : mouvement plus discret, pour ne jamais la chevaucher
-    gsap.to(it, { scale: 1 + (fort ? 0.2 : 0.12) * w, x: (fort ? 14 : 5) * w, rotationY: -(fort ? 14 : 8) * w, transformPerspective: 600, transformOrigin: '0 50%', duration: 0.2, ease: 'power2.out', overwrite: 'auto' });
+    gsap.to(it, { scale: 0.95 + (fort ? 0.27 : 0.17) * w, x: (fort ? 14 : 5) * w, rotationY: -(fort ? 14 : 8) * w, transformPerspective: 600, transformOrigin: '0 50%', duration: 0.2, ease: 'power2.out', overwrite: 'auto' });
   });
 });
 listeMenu.addEventListener('click', (ev) => {

@@ -22,6 +22,13 @@
   font-display: swap;
 }
 @font-face {
+  font-family: "Fraunces Jarvis";
+  src: url("/fonts/fraunces-italic.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
   font-family: "Rubik Jarvis";
   src: url("/fonts/rubik.woff2") format("woff2");
   font-weight: 300 900;
@@ -890,4 +897,21 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
   .menu-pied { transition: opacity 360ms ease; }
   .menu { will-change: transform, left, top;
     transition: left 780ms cubic-bezier(0.22, 1, 0.36, 1), top 780ms cubic-bezier(0.22, 1, 0.36, 1), transform 780ms cubic-bezier(0.22, 1, 0.36, 1); }
+}
+
+/* v6.25 — police du menu : Fraunces italique « wonk » + « soft » : empattements souples, courbes de calligraphie, très expressive */
+.menu-item, .groupe-tete, .menu-item[aria-current="page"], .groupe.ouvert .groupe-tete {
+  font-family: "Fraunces Jarvis", Georgia, serif; font-style: italic; font-weight: 430; letter-spacing: -0.005em;
+  font-variation-settings: "SOFT" 100, "WONK" 1, "opsz" 72; }
+.menu-item .val { font-family: "Fraunces Jarvis", Georgia, serif; font-style: italic; font-weight: 600; font-variation-settings: "SOFT" 100, "WONK" 1, "opsz" 24; }
+@media (min-width: 901px) { .menu-item, .groupe-tete, body.volet-ouvert .menu-item, body.volet-ouvert .groupe-tete { font-size: 21px; } .menu-item .val, body.volet-ouvert .menu-item .val { font-size: 14px; } }
+@media (max-width: 900px) { .menu-item, .groupe-tete { font-size: 18px; } body.volet-ouvert .menu-item { font-size: 16px; } }
+
+/* v6.26 — transition du menu : uniquement la transformation (composée par le GPU), sans changer left/top, pour supprimer le tremblement */
+@media (min-width: 901px) {
+  .menu, body.volet-ouvert .menu { left: 14px; top: 110px; transform-origin: 0 0; transition: transform 800ms cubic-bezier(0.22, 1, 0.36, 1); will-change: auto; }
+  .menu { transform: translate(30px, calc(50vh - 110px - 61%)) scale(1.22); }
+  body.volet-ouvert .menu { transform: translate(0, 0) scale(1); }
+  .menu.menu-anime { will-change: transform; }
+  .menu-item, .groupe-tete { backface-visibility: hidden; }
 }

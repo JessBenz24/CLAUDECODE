@@ -196,6 +196,9 @@ function rendre() {
   volet.classList.toggle('large', !config && (vue === 'apercu' || vue === 'calendrier' || (zoneOuverte === 'rdv' || zoneOuverte === 'priorites' || zoneOuverte === 'colis')));
   volet.classList.toggle('volet-rdv', (zoneOuverte === 'rdv' || zoneOuverte === 'priorites' || zoneOuverte === 'colis') && !config);
   volet.style.setProperty('--teinte', teinte);
+  if (document.body.classList.contains('volet-ouvert') !== ouvert) {      // le menu change d'échelle : on le promeut sur le GPU le temps de la transition
+    const m = $('#menu'); if (m) { m.classList.add('menu-anime'); clearTimeout(m._fin); m._fin = setTimeout(() => m.classList.remove('menu-anime'), 1000); }
+  }
   document.body.classList.toggle('volet-ouvert', ouvert);
   volet.hidden = !ouvert;
   $('#volet-nom').textContent = config ? 'Connexion' : titreSelection();

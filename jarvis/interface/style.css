@@ -1050,3 +1050,14 @@ body .btn-hud.principal::after, body .bouton.principal::after { content: ""; pos
 }
 @media (max-width: 900px) { .menu-item, .groupe-tete { font-size: 17.5px; } body.volet-ouvert .menu-item { font-size: 15px; background: linear-gradient(160deg, rgba(255,255,255,.78), rgba(236,243,255,.5)) !important; border-color: #fff; }
   body.volet-ouvert .menu-item[aria-current="page"] { background: linear-gradient(160deg, #fff, rgba(236,243,255,.8)) !important; border-color: #2f7fd8; } }
+
+/* v6.34 : page Calendrier — les entrées du jour ne dépassent plus (titre sur toute la largeur, boutons dessous) */
+.rdv-deux { column-gap: 34px !important; }
+.rdv-jour { overflow: hidden; }
+.rdv-jour .item-hud { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 8px; padding: 12px 14px; max-width: 100%; box-sizing: border-box; }
+.rdv-jour .item-corps { flex: 1 1 0; min-width: 0; }
+.rdv-jour .item-titre, .rdv-jour .item-sous { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.rdv-jour .item-droite { flex: 1 0 100%; display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: 0; }
+.rdv-jour .item-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.rdv-jour .vide-hud { margin: 0; padding: 14px 16px; border-radius: 16px; background: rgba(255, 255, 255, 0.78); border: 1px solid #fff; }
+.rdv-jour .item-droite { width: 100%; text-align: right; } .rdv-jour .item-actions { margin-left: auto; width: auto; }

@@ -1012,3 +1012,19 @@ body[data-micro="hybride"] .mv-mic { width: 26px; height: 26px; color: #14233a; 
 /* v6.31 : le mini-cerveau a lui-même la forme d un micro : plus de symbole micro devant, ni de barre de choix */
 .mv-mic { display: none !important; }
 .jarvis-bouton.ecoute .mv-anneau { animation-duration: 3s; }
+
+/* v6.32 : boutons d'action en verre (Fait, Répondre, Ouvrir, Tri…) */
+body .btn-hud, body .bouton {
+  position: relative; color: #14233a; font-weight: 600; border: 1px solid rgba(255, 255, 255, 0.95);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.4));
+  -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%);
+  box-shadow: 0 6px 16px rgba(40, 70, 120, 0.14), inset 0 1px 0 #fff, inset 0 -6px 10px rgba(47, 127, 216, 0.06);
+}
+body .btn-hud:hover, body .bouton:hover { background: linear-gradient(160deg, #fff, rgba(255, 255, 255, 0.62)); box-shadow: 0 10px 22px rgba(40, 70, 120, 0.2), inset 0 1px 0 #fff, inset 0 -6px 10px rgba(47, 127, 216, 0.1); }
+body .btn-hud.principal, body .bouton.principal {
+  color: #174a92; border-color: rgba(255, 255, 255, 0.9);
+  background: linear-gradient(160deg, rgba(120, 175, 245, 0.62), rgba(47, 127, 216, 0.34));
+  box-shadow: 0 6px 16px rgba(47, 127, 216, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -6px 10px rgba(31, 95, 180, 0.12);
+}
+body .btn-hud.principal:hover, body .bouton.principal:hover { background: linear-gradient(160deg, rgba(140, 190, 250, 0.78), rgba(47, 127, 216, 0.46)); }
+body .btn-hud.principal::after, body .bouton.principal::after { content: ""; position: absolute; left: 14%; right: 14%; top: 2px; height: 38%; border-radius: 999px; background: linear-gradient(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0)); pointer-events: none; }

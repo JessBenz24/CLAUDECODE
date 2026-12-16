@@ -479,7 +479,7 @@ export function creer(conteneur, options = {}) {
       { const t = Math.tan((camera.fov * Math.PI) / 360); distC = Math.max(etat.focus === 'priorites' ? 1.1 : 0.7, 0) / t / Math.min(1, camera.aspect * 1.1); }
     } else {
       cibleC.set(0, 0, 0);
-      { const t = Math.tan((camera.fov * Math.PI) / 360); distC = Math.max(1.12 / (t * camera.aspect), 0.8 / t) * 1.1 * (camera.aspect < 0.9 ? 0.74 : 1); }
+      { const t = Math.tan((camera.fov * Math.PI) / 360); distC = Math.max(1.12 / (t * camera.aspect), 0.8 / t) * 1.04 * (camera.aspect < 0.9 ? 0.74 : 1); }
       yawC = (reduit ? 0 : Math.sin(temps * 0.17) * 0.8 + parallaxe.x * 0.4) + manuel; pitchC = 0.14 + (reduit ? 0 : Math.sin(temps * 0.12) * 0.1 - parallaxe.y * 0.15);
     }
     placerCamera(reduit ? 1 : k);

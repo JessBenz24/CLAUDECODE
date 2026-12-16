@@ -4,7 +4,7 @@ from datetime import datetime
 
 from . import agenda, analyse, classement, envoi, evolution, verifier
 from . import stockage as db
-from .config import RACINE, oui
+from .config import DONNEES, oui
 
 journal = logging.getLogger("jarvis")
 TYPES = ["paiement", "remboursement", "abonnement", "rendez_vous", "colis", "commande", "retour", "demarche",
@@ -23,7 +23,7 @@ def _element(p):
 
 def _apprendre(phrase):
     """Ajoute une règle apprise (regles_apprises.txt), lue à chaque analyse de mail."""
-    fichier = RACINE / "regles_apprises.txt"
+    fichier = DONNEES / "regles_apprises.txt"
     if not fichier.exists():
         fichier.write_text("# Règles apprises par Jarvis à partir de vos corrections.\n", encoding="utf-8")
     with fichier.open("a", encoding="utf-8") as f:

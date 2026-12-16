@@ -7,7 +7,7 @@ from pathlib import Path
 RACINE = Path(os.environ.get("JARVIS_RACINE") or Path(__file__).resolve().parent.parent)
 # Dossier du dépôt git (là où vit .claude/skills). Par défaut : le dossier parent de jarvis/.
 DEPOT = Path(os.environ.get("JARVIS_DEPOT") or RACINE.parent)
-DONNEES = RACINE / "donnees"
+DONNEES = Path(os.environ.get("JARVIS_DONNEES") or RACINE / "donnees")   # en ligne : le disque persistant de l'hébergeur
 INTERFACE = Path(__file__).resolve().parent.parent / "interface"
 
 DEFAUTS = {
@@ -60,6 +60,11 @@ def reglages():
             cle, _, reste = ligne.partition("=")
             # Le commentaire commence après un espace suivi de #
             valeurs[cle.strip()] = reste.split(" #", 1)[0].strip()
+    # Les réglages secrets de l'hébergeur (variables d'environnement) l'emportent sur le fichier :
+    # les clés et mots de passe n'ont donc jamais besoin d'être écrits dans le code ni dans reglages.txt.
+    for cle in valeurs:
+        if os.environ.get(cle):
+            valeurs[cle] = os.environ[cle]
     return valeurs
 
 
@@ -102,7 +107,7 @@ def ecrire_reglage(cle, valeur):
 
 def liste(nom):
     """Lignes non vides et non commentées d'un fichier de règles (en minuscules)."""
-    fichier = RACINE / nom
+    fichier = (DONNEES if nom == "regles_apprises.txt" else RACINE) / nom
     if not fichier.exists():
         return []
     lignes = fichier.read_text(encoding="utf-8").splitlines()

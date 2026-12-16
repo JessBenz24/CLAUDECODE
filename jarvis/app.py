@@ -1,13 +1,16 @@
 """Jarvis : serveur local (tableau de bord, API et voix). Lancement : python app.py"""
+import hashlib
+import hmac
 import logging
 import os
 import secrets
 import threading
+import time
 import webbrowser
 from collections import Counter
 from datetime import date, datetime
 
-from flask import Flask, abort, jsonify, request, send_from_directory
+from flask import Flask, abort, jsonify, make_response, redirect, request, send_from_directory
 
 from jarvis import actions, analyse, apprentissage, classement, demo, en_cours, envoi, evolution, suivi, veille, verifier
 from jarvis import stockage as db
@@ -22,9 +25,70 @@ JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"
 JETON_ACCES = DONNEES / "jeton_acces.txt"
 
 
-# ----- Accès : local par défaut, téléphone seulement avec le jeton --------
+# ----- Accès ------------------------------------------------------------------
+# En ligne (JARVIS_EN_LIGNE=1) : tout est protégé par un mot de passe (JARVIS_MOT_DE_PASSE, réglage secret de
+# l'hébergeur). En local : réservé à cet ordinateur, et au téléphone seulement avec le jeton.
+EN_LIGNE = os.environ.get("JARVIS_EN_LIGNE") == "1"
+PAGE_CONNEXION = """<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jarvis</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f7ff;font-family:system-ui,sans-serif">
+<form method="post" action="/connexion" style="background:#fff;padding:28px;border-radius:22px;box-shadow:0 20px 60px rgba(40,70,120,.18);width:min(320px,86vw);display:grid;gap:14px">
+<strong style="font-size:22px;color:#14233a">Jarvis</strong>__ERREUR__
+<input type="password" name="mot_de_passe" placeholder="Mot de passe" autofocus required style="padding:12px 14px;border:1px solid #cfd8ea;border-radius:12px;font-size:16px">
+<button style="padding:12px;border:0;border-radius:12px;background:#2f7fd8;color:#fff;font-size:16px;font-weight:600">Entrer</button></form></body></html>"""
+_ECHECS = {}   # adresse -> (nombre d'échecs, heure du dernier)
+
+
+def _secret_session():
+    return (os.environ.get("JARVIS_SECRET_SESSION") or "").encode("utf-8")
+
+
+def _jeton_session():
+    """Valeur du cookie : dérivée du mot de passe et du secret de session, jamais le mot de passe lui-même."""
+    return hmac.new(_secret_session(), (os.environ.get("JARVIS_MOT_DE_PASSE") or "").encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def _bloque(adresse):
+    n, t = _ECHECS.get(adresse, (0, 0))
+    return n >= 5 and time.time() - t < 600      # 5 erreurs : 10 minutes de pause
+
+
+@app.route("/connexion", methods=["GET", "POST"])
+def connexion():
+    if not EN_LIGNE:
+        abort(404)
+    adresse = request.headers.get("X-Forwarded-For", request.remote_addr or "").split(",")[0].strip()
+    erreur = ""
+    if request.method == "POST":
+        attendu = os.environ.get("JARVIS_MOT_DE_PASSE") or ""
+        if _bloque(adresse):
+            erreur = "Trop d'essais. Réessaie dans quelques minutes."
+        elif attendu and _secret_session() and hmac.compare_digest(request.form.get("mot_de_passe", ""), attendu):
+            _ECHECS.pop(adresse, None)
+            rep = make_response(redirect("/"))
+            rep.set_cookie("jarvis_session", _jeton_session(), httponly=True, samesite="Strict",
+                           secure=request.headers.get("X-Forwarded-Proto", request.scheme) == "https", max_age=60 * 60 * 24 * 30)
+            return rep
+        else:
+            n, _ = _ECHECS.get(adresse, (0, 0))
+            _ECHECS[adresse] = (n + 1, time.time())
+            erreur = erreur or "Mot de passe incorrect."
+    html = PAGE_CONNEXION.replace("__ERREUR__", f'<span style="color:#e5253a;font-size:14px">{erreur}</span>' if erreur else "")
+    return make_response(html, 403 if erreur else 200)
+
+
 @app.before_request
 def controler_acces():
+    if EN_LIGNE:
+        if request.path in ("/connexion", "/sante"):
+            return
+        if not (os.environ.get("JARVIS_MOT_DE_PASSE") and _secret_session()):
+            abort(503)                            # pas de mot de passe configuré : on ne sert rien
+        cookie = request.cookies.get("jarvis_session", "")
+        if cookie and hmac.compare_digest(cookie, _jeton_session()):
+            return
+        if request.path.startswith("/api/"):
+            abort(401)
+        return redirect("/connexion")
     if request.remote_addr in ("127.0.0.1", "::1", None):
         return
     if not oui("ACCES_TELEPHONE") or not JETON_ACCES.exists():
@@ -33,6 +97,11 @@ def controler_acces():
     if request.cookies.get("jarvis_acces") == jeton or request.args.get("cle") == jeton:
         return
     abort(403)
+
+
+@app.get("/sante")
+def sante():
+    return "ok"
 
 
 @app.after_request
@@ -198,17 +267,21 @@ def statistiques(now):
 
 
 # ----- Démarrage -----------------------------------------------------------
-def principal():
+def preparer():
+    """Prépare les données et lance la surveillance des mails (une seule fois)."""
     DONNEES.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(filename=DONNEES / "jarvis.log", level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s", encoding="utf-8")
     db.initialiser()
     if oui("MODE_DEMO"):
         demo.remplir()
-    if not JETON_ACCES.exists():
+    if not EN_LIGNE and not JETON_ACCES.exists():
         JETON_ACCES.write_text(secrets.token_urlsafe(24), encoding="utf-8")
     MOTEUR.demarrer()
 
+
+def principal():
+    preparer()
     port = entier("PORT")
     hote = "0.0.0.0" if oui("ACCES_TELEPHONE") else "127.0.0.1"
     url = f"http://127.0.0.1:{port}"

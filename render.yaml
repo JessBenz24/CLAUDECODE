@@ -1,0 +1,28 @@
+# Jarvis en ligne sur Render (https://render.com). Les secrets ne sont JAMAIS dans ce fichier : ils se saisissent
+# une fois dans Render (sync: false). Un seul processus : la surveillance des mails tourne dedans.
+services:
+  - type: web
+    name: jarvis
+    runtime: python
+    plan: starter            # disque persistant requis pour garder la base de Jarvis (environ 7 $/mois)
+    rootDir: jarvis
+    buildCommand: pip install -r requirements.txt -r requirements-ligne.txt
+    startCommand: gunicorn wsgi:app --workers 1 --threads 8 --timeout 120 --bind 0.0.0.0:$PORT
+    healthCheckPath: /sante
+    autoDeploy: true         # chaque mise à jour poussée sur GitHub met Jarvis à jour partout
+    disk:
+      name: jarvis-donnees
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - { key: PYTHON_VERSION, value: "3.12.7" }
+      - { key: JARVIS_EN_LIGNE, value: "1" }
+      - { key: JARVIS_DONNEES, value: /data }
+      - { key: JARVIS_NAVIGATEUR, value: "non" }
+      - { key: MODE_DEMO, value: "non" }
+      - { key: MAIL_FOURNISSEUR, value: gmail }
+      - { key: JARVIS_SECRET_SESSION, generateValue: true }
+      - { key: JARVIS_MOT_DE_PASSE, sync: false }
+      - { key: GMAIL_ADRESSE, sync: false }
+      - { key: GMAIL_MOT_DE_PASSE_APPLI, sync: false }
+      - { key: CLAUDE_API_KEY, sync: false }

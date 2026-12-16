@@ -4,7 +4,7 @@ journal d'apprentissage lisible : « Cette semaine, j'ai appris que… »."""
 from datetime import datetime, timedelta
 
 from . import stockage as db
-from .config import RACINE
+from .config import DONNEES, RACINE
 
 ENTETE = "# Règles apprises par Jarvis à partir de vos corrections.\n"
 
@@ -16,7 +16,7 @@ def _cle(regle):
 
 def fusionner_regles():
     """Retire les règles redondantes de regles_apprises.txt. Retourne le nombre de règles fusionnées."""
-    fichier = RACINE / "regles_apprises.txt"
+    fichier = DONNEES / "regles_apprises.txt"
     if not fichier.exists():
         return 0
     lignes = [l.strip() for l in fichier.read_text(encoding="utf-8").splitlines()

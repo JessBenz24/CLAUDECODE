@@ -84,7 +84,7 @@ def test_tests_refusent_un_skill_mal_forme(depot):
 
 def test_apprentissage_fusionne_les_regles_et_ecrit_le_journal(moteur):
     from jarvis import actions
-    from jarvis.config import RACINE
+    from jarvis.config import DONNEES
     db.ajouter_element(origine="manuel", type="information", titre="Cotisation", expediteur="Club", niveau=0)
     el = db.elements()[0]
     actions.corriger(moteur, {"id": el["id"], "nouveau_type": "paiement"})
@@ -92,7 +92,7 @@ def test_apprentissage_fusionne_les_regles_et_ecrit_le_journal(moteur):
     texte = apprentissage.relire_semaine()
     assert texte.startswith("Cette semaine, j'ai appris que")
     assert "abonnement" in texte and "fusionné 1 règle" in texte
-    regles = [l for l in (RACINE / "regles_apprises.txt").read_text(encoding="utf-8").splitlines() if not l.startswith("#")]
+    regles = [l for l in (DONNEES / "regles_apprises.txt").read_text(encoding="utf-8").splitlines() if not l.startswith("#")]
     assert len(regles) == 1 and "abonnement" in regles[0]
     assert apprentissage.relire_semaine() == texte            # une seule entrée par semaine
 

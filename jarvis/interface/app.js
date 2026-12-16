@@ -14,15 +14,15 @@ const TYPES = {
   information: { label: 'Information' },
 };
 const VUES = [
-  ['tableau', 'Tableau'], ['en_cours', 'En cours'], ['a_verifier', 'À vérifier'], ['calendrier', 'Calendrier'],
+  ['tableau', 'Tableau'], ['mail', 'Mail'], ['en_cours', 'En cours'], ['a_verifier', 'À vérifier'], ['calendrier', 'Calendrier'],
   ['statistiques', 'Statistiques'], ['newsletters', 'Newsletters'], ['termine', 'Terminé'], ['evolution', 'Évolution'],
 ];
 // Une couleur différente par onglet (les zones du cerveau gardent les leurs : priorités, paiements, rendez-vous, infos, colis, à vérifier)
 const COULEURS = { apercu: '#5b6cff', priorites: '#f5a300', paiements: '#2f7fd8', rdv: '#12b886', infos: '#7c5cf0', colis: '#12a4d0', verifier: '#e83e9b',
   evolution: '#e83e9b', suivi: '#0d9488', statistiques: '#ff6b4a', en_cours: '#84cc16', a_verifier: '#c026d3',
-  plus: '#b45309', newsletters: '#7c5cf0', termine: '#64748b', calendrier: '#12b886' };
+  plus: '#b45309', newsletters: '#7c5cf0', termine: '#64748b', calendrier: '#12b886', mail: '#f0657d' };
 // Région du cerveau survolée par la caméra quand on ouvre une page
-const REGION_VUE = { en_cours: 'priorites', a_verifier: 'verifier', calendrier: 'rdv', statistiques: 'paiements', newsletters: 'infos', evolution: 'verifier' };
+const REGION_VUE = { mail: 'infos', en_cours: 'priorites', a_verifier: 'verifier', calendrier: 'rdv', statistiques: 'paiements', newsletters: 'infos', evolution: 'verifier' };
 const NIVEAU_LIBELLE = ['Normal', 'Surveiller', 'Important', 'Critique'];
 const STATUT_COLIS = {
   commande: 'Commandé', expedie: 'Expédié', en_livraison: 'En livraison', point_relais: 'Point relais',
@@ -208,7 +208,7 @@ function rendre() {
   if (config) html = ecranConfig();
   else if (vue === 'tableau') html = zoneOuverte ? vueZone(zoneOuverte) : '';
   else {
-    const vues = { apercu: vueApercu, en_cours: vueEnCours, a_verifier: vueVerifier, calendrier: vueCalendrier,
+    const vues = { apercu: vueApercu, mail: vueMail, en_cours: vueEnCours, a_verifier: vueVerifier, calendrier: vueCalendrier,
       statistiques: vueStats, newsletters: vueNewsletters, termine: vueTermine, evolution: vueEvolution };
     html = (vues[vue] || vueEnCours)();
   }
@@ -235,7 +235,7 @@ function rendre() {
 function rendreNavigation() {
   const nbVerif = (D.a_verifier?.propositions || []).length + (D.a_verifier?.envoi_en_attente ? 1 : 0);
   const nbEvol = (D.evolution?.propositions || []).filter((x) => x.statut === 'a_valider').length;
-  const nb = { a_verifier: nbVerif || '', evolution: nbEvol || '' };
+  const nb = { a_verifier: nbVerif || '', evolution: nbEvol || '', mail: parType(actifs(), 'a_repondre').length || '' };
   const actif = idSelection();
   const ligne = (id, libelle, attr, valeur) => `<button class="menu-item" role="menuitem" data-region="${REGION_VUE[id] || (ZONES.some((z) => z.id === id) ? id : '')}" ${attr} style="--c:${COULEURS[id] || '#9fd8ff'}"
       ${actif === id ? 'aria-current="page"' : ''}><i class="tic" aria-hidden="true"></i><span class="nom">${e(libelle)}</span>${valeur !== '' && valeur != null ? `<span class="val">${e(valeur)}</span>` : ''}</button>`;
@@ -253,7 +253,9 @@ function rendreNavigation() {
       <div class="groupe-corps"><div>${ids.map((i) => (i === 'colis' ? zoneLigne(i) : pageLigne(i))).join('')}</div></div></div>`;
   };
   $('#menu-items').innerHTML = ligne('apercu', 'Vue d’ensemble', 'data-vue="apercu"', '')
-    + ['priorites', 'rdv', 'paiements'].map(zoneLigne).join('')
+    + ['priorites', 'rdv'].map(zoneLigne).join('')
+    + pageLigne('mail')
+    + zoneLigne('paiements')
     + pageLigne('evolution')
     + groupe('suivi', 'Suivi', ['colis', 'statistiques', 'en_cours', 'a_verifier'])
     + groupe('plus', 'Plus', ['newsletters', 'termine']);
@@ -662,29 +664,32 @@ function majScene() {
     b.querySelector('.zone-val').textContent = items.length;
     b.setAttribute('aria-pressed', String(regionActive() === z.id));
   }
-  const c = $('#compteur-prio');
-  c.textContent = prioritaires.length;
-  const budget = D.budget || {};
-  const auj = iso(new Date());
-  const rdvAuj = parType(liste, 'rendez_vous').filter((x) => (x.date_debut || '').slice(0, 10) === auj).length;
-  const aPayer = parType(liste, 'paiement').length;
-  const nbVerif = (D.a_verifier?.propositions || []).length;
-  const pluriel = (n, un, plus) => `${n} ${n > 1 ? plus : un}`;
-  const lignes = [
-    ['critique', pluriel(prioritaires.filter((x) => niveauDe(x) >= 3).length, 'point critique', 'points critiques'), prioritaires.some((x) => niveauDe(x) >= 3)],
-    ['important', pluriel(prioritaires.filter((x) => niveauDe(x) === 2).length, 'important', 'importants'), true],
-    ['rdv', pluriel(rdvAuj, 'rendez-vous aujourd’hui', 'rendez-vous aujourd’hui'), true],
-    ['paiement', pluriel(aPayer, 'paiement à réaliser', 'paiements à réaliser'), aPayer > 0],
-    ['repondre', pluriel(parType(liste, 'a_repondre').length, 'mail à répondre', 'mails à répondre'), true],
-    ['verifier', `${nbVerif} à vérifier`, nbVerif > 0],
-    ['budget', `Budget IA ${euros(budget.utilise || 0)} / ${budget.maximum ?? 20} €`, true],
-  ];
-  const html = lignes.filter((l) => l[2]).map((l) => `<li class="pt-${l[0]}"><i aria-hidden="true"></i><span>${e(l[1])}</span></li>`).join('');
-  if ($('#points').innerHTML !== html) $('#points').innerHTML = html;
   $('#cerveau').classList.toggle('focus', Boolean(regionActive()));
   pousserDonnees3D();
 }
 
+
+// ----- Mail : ce qui attend une réponse, et les derniers mails reçus --------------------------
+// Jarvis n'envoie jamais rien tout seul : « Répondre » ouvre un brouillon à relire, et l'envoi se valide dans « À vérifier ».
+function vueMail() {
+  const liste = actifs();
+  const aRepondre = parType(liste, 'a_repondre').sort(parPriorite);
+  const recus = liste.filter((x) => (x.mail_id || x.lien_mail) && x.type !== 'a_repondre')
+    .sort((a, b) => (b.recu_le || '').localeCompare(a.recu_le || ''));
+  const attente = D.a_verifier?.envoi_en_attente;
+  const ligneRecu = (el) => ligne(el, {
+    titre: el.titre,
+    sous: `${tagNiveau(el)} ${e(el.expediteur || '')}${el.recu_le ? ' · ' + e(dateCourte(el.recu_le)) : ''}${el.confidentiel ? ' · Confidentiel, non lu par l’IA' : ''}`,
+    actions: el.lien_mail ? `<a class="btn-hud" href="${e(el.lien_mail)}" target="_blank" rel="noopener">Ouvrir</a>` : '',
+  });
+  const bandeau = attente ? `<button class="mini-ligne bandeau-envoi" data-vue="a_verifier"><span class="ml-corps"><span class="ml-titre">Un mail attend ta validation</span><span class="ml-sous">Rien n’est envoyé sans ton accord · à vérifier</span></span></button>` : '';
+  const col = (titre, arr, vide, rendu) => `<div class="colonne-livraison"><h3 class="titre-section">${titre} <small>${arr.length}</small></h3>
+    <div class="liste-hud">${arr.length ? arr.map(rendu).join('') : videHud(vide)}</div></div>`;
+  return `<div class="traiter-deux deux-egal">
+    <div>${bandeau}${col('À répondre', aRepondre, 'Aucun mail en attente de réponse.', lignePriorite)}</div>
+    ${col('Derniers mails', recus, 'Aucun mail récent.', ligneRecu)}
+  </div>`;
+}
 
 // Vue d'ensemble : un tableau de bord avec l'essentiel (agenda, à traiter, paiements, colis)
 function miniLigne(zone, niv, titre, sous, droite = '', chip = false) {
@@ -1247,12 +1252,6 @@ listeMenu.addEventListener('pointerover', (ev) => {
 $('#btn-actualiser').addEventListener('click', () => faire('actualiser'));
 $('#btn-ajout').addEventListener('click', () => ouvrirModal('ajout'));
 $('#btn-quitter-demo').addEventListener('click', () => changerMode(false));
-async function simuler(critique) {
-  await api('/api/demo/mail', { method: 'POST', body: JSON.stringify({ critique }) });
-  await charger();
-}
-$('#btn-simuler').addEventListener('click', () => simuler(false));
-$('#btn-simuler-urgence').addEventListener('click', () => simuler(true));
 $('#btn-alertes').addEventListener('click', async () => {
   if (!('Notification' in window)) return toast('Ce navigateur ne permet pas les alertes.', true);
   const r = await Notification.requestPermission();

@@ -930,3 +930,7 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
   .groupe-tete svg { margin-left: 8px; }
 }
 @media (max-width: 900px) { .menu-item, .groupe-tete { font-size: 16px; } body.volet-ouvert .menu-item { font-size: 13.5px; color: #14233a; } }
+
+/* v6.28 — page Mail */
+.bandeau-envoi { margin: 0 0 12px; padding: 10px 14px; border-radius: 16px; background: color-mix(in srgb, #f0657d 10%, rgba(255, 255, 255, 0.85)); border: 1px solid #fff; width: 100%; }
+.bandeau-envoi::before { display: none; }

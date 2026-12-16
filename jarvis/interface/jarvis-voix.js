@@ -27,12 +27,11 @@
   // Choix temporaire du style du micro (à comparer, puis on garde un seul)
   const choix = document.createElement('div');
   choix.className = 'micro-choix';
-  choix.innerHTML = '<span>Style du micro</span>' + [['verre','Verre'],['reseau','Réseau'],['onde','Onde'],['actuel','Actuel 3D']].map(([k,n]) => '<button type="button" data-micro="'+k+'">'+n+'</button>').join('');
+  choix.innerHTML = '<span>Style du micro</span>' + [['hybride','Cerveau verre'],['verre','Verre'],['actuel','Actuel 3D']].map(([k,n]) => '<button type="button" data-micro="'+k+'">'+n+'</button>').join('');
   document.body.appendChild(choix);
-  const poserMicro = (k) => { document.body.dataset.micro = k; try { localStorage.setItem('jarvis-micro', k); } catch (_) {} choix.querySelectorAll('button').forEach((b) => b.classList.toggle('actif', b.dataset.micro === k)); };
+  const poserMicro = (k) => { document.body.dataset.micro = k; if (window.Cerveau3D && window.Cerveau3D.mini && window.Cerveau3D.mini.montrerMicro) window.Cerveau3D.mini.montrerMicro(k === 'actuel'); try { localStorage.setItem('jarvis-micro2', k); } catch (_) {} choix.querySelectorAll('button').forEach((b) => b.classList.toggle('actif', b.dataset.micro === k)); };
   choix.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) poserMicro(b.dataset.micro); });
-  let microInit = 'verre'; try { microInit = localStorage.getItem('jarvis-micro') || 'verre'; } catch (_) {}
-  poserMicro(microInit);
+  
   orbe.title = 'Parler à Jarvis (touche J)';
   orbe.setAttribute('aria-label', 'Parler à Jarvis');
   document.body.appendChild(orbe);
@@ -41,6 +40,7 @@
     const mini = window.Cerveau3D && window.Cerveau3D.creerMini && window.Cerveau3D.creerMini(orbe.querySelector('.coeur'));
     if (mini) { window.Cerveau3D.mini = mini; orbe.classList.add('est-3d'); }
   } catch (err) { console.warn('Mini-cerveau indisponible', err); }
+  { let microInit = 'hybride'; try { const m = localStorage.getItem('jarvis-micro2'); if (m) microInit = m; } catch (_) {} poserMicro(microInit); }
 
   const panneau = document.createElement('section');
   panneau.className = 'panneau-jarvis';

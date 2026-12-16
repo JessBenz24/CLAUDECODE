@@ -676,7 +676,7 @@ export function creerMini(conteneur) {
   new ResizeObserver(() => { dimensionner(); if (reduit) image(16); }).observe(conteneur);
   dimensionner();
   temps = 2; image(16); relancer();
-  return { canvas, etat: (m) => { etat.mode = m === 'ecoute' || m === 'parle' || m === 'reflexion' ? m : 'repos'; },
+  return { canvas, montrerMicro(b) { micro.visible = !!b; lueur.visible = !!b; }, etat: (m) => { etat.mode = m === 'ecoute' || m === 'parle' || m === 'reflexion' ? m : 'repos'; },
     arreter() { actif = false; cancelAnimationFrame(raf); renderer.dispose(); canvas.remove(); } };
 }
 

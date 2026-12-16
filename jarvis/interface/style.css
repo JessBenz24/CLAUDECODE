@@ -995,3 +995,16 @@ body[data-micro="onde"] .mv-onde { display: flex; align-items: center; gap: 5px;
 @media (prefers-reduced-motion: reduce) { .mv-anneau, .mv-noeuds, .mv-onde b { animation: none; } }
 .jarvis-bouton.est-3d .mv-mic { display: block; }
 body:not([data-micro="actuel"]) .jarvis-bouton .halo, body:not([data-micro="actuel"]) .jarvis-bouton .anneau { display: none; }
+
+/* v6.30 : « Cerveau verre » = le petit cerveau 3D dans une bille de verre, avec un micro simple devant */
+body[data-micro="hybride"] .jarvis-bouton .mini-cerveau { display: block !important; z-index: 0; }
+body[data-micro="hybride"] .jarvis-bouton .coeur > svg:not(.mv-mic) { display: none; }
+body[data-micro="hybride"] .mv { z-index: 1; }
+body[data-micro="hybride"] .jarvis-bouton .coeur::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; z-index: -0;
+  background: radial-gradient(circle at 32% 26%, #fff, rgba(255,255,255,.7) 55%, rgba(220,232,250,.8)); border: 1px solid #fff;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 10px 26px rgba(47,100,190,.28), inset 0 -6px 14px rgba(124,92,240,.14); }
+body[data-micro="hybride"] .jarvis-bouton .mini-cerveau { position: absolute; inset: 0; mix-blend-mode: multiply; }
+body[data-micro="hybride"] .mv-anneau { inset: 6px; border-radius: 50%; padding: 2px; display: block;
+  background: conic-gradient(from 0deg, #7c5cf0, #2f7fd8, #12b886, #f5a300, #e83e9b, #7c5cf0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: mv-tour 9s linear infinite; opacity: .85; }
+body[data-micro="hybride"] .mv-mic { width: 26px; height: 26px; color: #14233a; filter: drop-shadow(0 0 5px #fff) drop-shadow(0 0 9px rgba(255,255,255,.95)); }

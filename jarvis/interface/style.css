@@ -878,3 +878,16 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
 @media (min-width: 901px) { .menu-item, .groupe-tete { font-size: 18.5px; } }
 .menu-item, .groupe-tete { color: rgba(24, 40, 66, 0.74); }
 .menu-item[aria-current="page"]:not(:hover), .groupe.ouvert .groupe-tete:not(:hover) { color: rgba(24, 40, 66, 0.74); }
+
+/* v6.24 — le menu garde exactement les mêmes dimensions internes, page ouverte ou non : seule sa mise à l'échelle et sa position changent,
+   donc la transition est une vraie animation fluide (plus de saut de police, de largeur ou de hauteur) */
+@media (min-width: 901px) {
+  .menu-item, .groupe-tete, body.volet-ouvert .menu-item, body.volet-ouvert .groupe-tete {
+    font-size: 17.5px; min-height: 44px; padding-left: 50px; }
+  .menu-item .val, body.volet-ouvert .menu-item .val { font-size: 12px; margin-left: 10px; }
+  .menu-liste, body.volet-ouvert .menu-liste { width: 300px; padding-right: 10px; }
+  body.volet-ouvert .menu-pied { display: block; height: auto; margin: initial; overflow: visible; opacity: 0; pointer-events: none; }
+  .menu-pied { transition: opacity 360ms ease; }
+  .menu { will-change: transform, left, top;
+    transition: left 780ms cubic-bezier(0.22, 1, 0.36, 1), top 780ms cubic-bezier(0.22, 1, 0.36, 1), transform 780ms cubic-bezier(0.22, 1, 0.36, 1); }
+}

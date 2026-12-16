@@ -1313,6 +1313,10 @@ document.addEventListener('DOMContentLoaded', () => {
   liste.addEventListener('mouseover', (ev) => { survol = ev.target.closest('.menu-item, .groupe-tete'); });
   liste.addEventListener('mouseleave', () => { survol = null; });
   const L = 46;
+  const hexAlpha = (c, a) => {                // '#rrggbb' → 'rgba(r,g,b,a)'
+    const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c) || [0, '2f', '7f', 'd8'];
+    return `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})`;
+  };
   function dessiner(ms) {
     if (document.hidden) return requestAnimationFrame(dessiner);
     const r = liste.getBoundingClientRect();
@@ -1334,12 +1338,19 @@ document.addEventListener('DOMContentLoaded', () => {
       return { x: 17 + Math.sin(t * 0.8 + i * 1.9) * 5.5, y: (b.top - r.top + b.height / 2) / k + Math.cos(t * 0.65 + i * 2.3) * 2.4, c, actif, vol: el === survol };
     });
     ctx.lineCap = 'round';
+    if (noeuds.length > 1) {                       // un trait fin, droit, derrière le réseau
+      const hautY = noeuds[0].y, basY = noeuds[noeuds.length - 1].y;
+      const rail = ctx.createLinearGradient(0, hautY, 0, basY);
+      rail.addColorStop(0, 'rgba(60,90,140,0)'); rail.addColorStop(0.12, 'rgba(60,90,140,0.30)'); rail.addColorStop(0.88, 'rgba(60,90,140,0.30)'); rail.addColorStop(1, 'rgba(60,90,140,0)');
+      ctx.globalAlpha = 1; ctx.strokeStyle = rail; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(17, hautY - 8); ctx.lineTo(17, basY + 8); ctx.stroke();
+    }
     const lien = (a, b, k, al) => {
       const mx = (a.x + b.x) / 2 + Math.sin(t * 0.5 + k) * 7 + (k % 2 ? 9 : -2);
       const my = (a.y + b.y) / 2;
       const g = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
       g.addColorStop(0, a.c); g.addColorStop(1, b.c);
-      ctx.globalAlpha = al; ctx.strokeStyle = g; ctx.lineWidth = 1.2;
+      ctx.globalAlpha = al; ctx.strokeStyle = g; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(mx, my, b.x, b.y); ctx.stroke();
       return [mx, my];
     };
@@ -1349,21 +1360,19 @@ document.addEventListener('DOMContentLoaded', () => {
         const u = (t * 0.45 + i * 0.37) % 1, a = noeuds[i], b = noeuds[i + 1];
         const x = (1 - u) * (1 - u) * a.x + 2 * (1 - u) * u * mx + u * u * b.x;
         const y = (1 - u) * (1 - u) * a.y + 2 * (1 - u) * u * my + u * u * b.y;
-        ctx.globalAlpha = 0.9; ctx.fillStyle = '#fff'; ctx.shadowColor = a.c; ctx.shadowBlur = 8;
-        ctx.beginPath(); ctx.arc(x, y, 1.6, 0, 6.3); ctx.fill(); ctx.shadowBlur = 0;
+        const pg = ctx.createRadialGradient(x, y, 0, x, y, 4.5); pg.addColorStop(0, hexAlpha(a.c, 0.95)); pg.addColorStop(1, hexAlpha(a.c, 0));
+        ctx.globalAlpha = 1; ctx.fillStyle = pg;
+        ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 6.3); ctx.fill();
       }
       if (i < noeuds.length - 2 && i % 2 === 0) lien(noeuds[i], noeuds[i + 2], i + 40, 0.22);
     }
+    // nœuds : mêmes taches floues et lumineuses que les points du cerveau (dégradé gaussien, aucun contour net)
     for (const n of noeuds) {
-      const rayon = n.vol ? 5.2 : n.actif ? 4.6 : 3;
-      const halo = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, rayon * 3.4);
-      halo.addColorStop(0, n.c); halo.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.globalAlpha = n.actif || n.vol ? 0.5 : 0.28; ctx.fillStyle = halo;
-      ctx.beginPath(); ctx.arc(n.x, n.y, rayon * 3.4, 0, 6.3); ctx.fill();
-      ctx.globalAlpha = 1; ctx.fillStyle = n.c;
+      const rayon = n.vol ? 11 : n.actif ? 9.5 : 7;
+      const g = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, rayon);
+      g.addColorStop(0, n.c); g.addColorStop(0.28, n.c); g.addColorStop(0.6, hexAlpha(n.c, 0.4)); g.addColorStop(1, hexAlpha(n.c, 0));
+      ctx.globalAlpha = n.actif || n.vol ? 0.95 : 0.78; ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(n.x, n.y, rayon, 0, 6.3); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.75)';
-      ctx.beginPath(); ctx.arc(n.x - rayon * 0.3, n.y - rayon * 0.3, rayon * 0.35, 0, 6.3); ctx.fill();
     }
     ctx.globalAlpha = 1;
     requestAnimationFrame(dessiner);

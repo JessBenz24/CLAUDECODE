@@ -934,3 +934,64 @@ body.volet-ouvert .centre { opacity: 0; pointer-events: none; }
 /* v6.28 — page Mail */
 .bandeau-envoi { margin: 0 0 12px; padding: 10px 14px; border-radius: 16px; background: color-mix(in srgb, #f0657d 10%, rgba(255, 255, 255, 0.85)); border: 1px solid #fff; width: 100%; }
 .bandeau-envoi::before { display: none; }
+
+/* v6.29 : trois styles de micro à comparer (verre, réseau, onde) + l'ancien 3D */
+.micro-choix { position: fixed; right: 12px; bottom: 100px; z-index: 66; display: flex; align-items: center; gap: 4px; padding: 5px; border-radius: 999px;
+  background: rgba(255,255,255,.7); border: 1px solid #fff; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 10px 30px rgba(40,70,120,.16); font: 500 12px "Sora Jarvis", var(--ronde); color: #14233a; }
+.micro-choix span { padding: 0 8px 0 10px; opacity: .6; }
+.micro-choix button { border: 0; background: none; font: inherit; color: inherit; padding: 6px 11px; border-radius: 999px; cursor: pointer; transition: background .2s, color .2s; }
+.micro-choix button:hover { background: rgba(255,255,255,.9); }
+.micro-choix button.actif { background: #14233a; color: #fff; }
+@media (max-width: 600px) { .micro-choix span { display: none; } .micro-choix { right: 6px; bottom: 92px; } .micro-choix button { padding: 6px 9px; } }
+
+.mv { position: absolute; inset: 0; display: none; place-items: center; color: #14233a; }
+body:not([data-micro="actuel"]) .jarvis-bouton .mini-cerveau, body:not([data-micro="actuel"]) .jarvis-bouton .coeur > svg:not(.mv-mic) { display: none !important; }
+body:not([data-micro="actuel"]) .mv { display: grid; }
+.mv-mic { position: relative; width: 30px; height: 30px; transition: transform .25s var(--ease-out), color .25s; }
+.mv-anneau, .mv-noeuds, .mv-onde { position: absolute; pointer-events: none; }
+.mv-noeuds, .mv-onde { display: none; }
+body:not([data-micro="actuel"]) .jarvis-bouton { filter: none; }
+.jarvis-bouton:hover .mv-mic { transform: scale(1.12); }
+
+/* Verre : bille de verre, anneau dégradé qui tourne doucement */
+body[data-micro="verre"] .mv::before { content: ""; position: absolute; inset: 14px; border-radius: 50%;
+  background: radial-gradient(circle at 32% 26%, #fff, rgba(255,255,255,.62) 55%, rgba(220,232,250,.7)); border: 1px solid #fff;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 10px 26px rgba(47,100,190,.28), inset 0 -6px 14px rgba(124,92,240,.12); }
+body[data-micro="verre"] .mv-anneau { inset: 11px; border-radius: 50%; padding: 2px;
+  background: conic-gradient(from 0deg, #7c5cf0, #2f7fd8, #12b886, #f5a300, #e83e9b, #7c5cf0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: mv-tour 9s linear infinite; opacity: .85; }
+@keyframes mv-tour { to { transform: rotate(360deg); } }
+
+/* Réseau : petits nœuds flous colorés qui orbitent autour du micro, comme le menu et le cerveau */
+body[data-micro="reseau"] .mv::before { content: ""; position: absolute; inset: 12px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,.95) 0 38%, rgba(255,255,255,.55) 70%, rgba(255,255,255,.2)); border: 1px solid #fff;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 10px 26px rgba(47,100,190,.24); }
+body[data-micro="reseau"] .mv-noeuds { display: block; inset: 6px; animation: mv-tour 14s linear infinite; }
+.mv-noeuds i { position: absolute; width: 11px; height: 11px; margin: -5.5px; border-radius: 50%; filter: blur(1.6px); background: radial-gradient(circle, #fff 0 18%, var(--c) 62%, transparent 100%); }
+.mv-noeuds i:nth-child(1) { left: 50%; top: 2%; --c: #f5a300; } .mv-noeuds i:nth-child(2) { left: 92%; top: 28%; --c: #2f7fd8; }
+.mv-noeuds i:nth-child(3) { left: 90%; top: 74%; --c: #12b886; } .mv-noeuds i:nth-child(4) { left: 50%; top: 98%; --c: #7c5cf0; }
+.mv-noeuds i:nth-child(5) { left: 8%; top: 72%; --c: #12a4d0; } .mv-noeuds i:nth-child(6) { left: 8%; top: 26%; --c: #e83e9b; }
+body[data-micro="reseau"] .mv-noeuds::before { content: ""; position: absolute; inset: 9%; border-radius: 50%; border: 1px solid rgba(47,127,216,.22); }
+
+/* Onde : capsule de verre avec le micro et une onde vocale vivante */
+body[data-micro="onde"] .jarvis-bouton { width: 150px; right: 12px; }
+body[data-micro="onde"] .mv::before { content: ""; position: absolute; left: 6px; right: 6px; top: 20px; bottom: 20px; border-radius: 999px;
+  background: linear-gradient(160deg, rgba(255,255,255,.92), rgba(255,255,255,.6)); border: 1px solid #fff;
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 10px 28px rgba(47,100,190,.24); }
+body[data-micro="onde"] .mv { grid-auto-flow: column; }
+body[data-micro="onde"] .mv-mic { position: absolute; left: 22px; width: 26px; height: 26px; }
+body[data-micro="onde"] .mv-onde { display: flex; align-items: center; gap: 5px; left: 62px; right: 24px; height: 100%; justify-content: center; }
+.mv-onde b { width: 5px; height: 12px; border-radius: 4px; background: linear-gradient(#2f7fd8, #7c5cf0); animation: mv-onde 1.6s ease-in-out infinite; transform-origin: center; }
+.mv-onde b:nth-child(2) { animation-delay: -.3s; background: linear-gradient(#12b886, #2f7fd8); } .mv-onde b:nth-child(3) { animation-delay: -.6s; background: linear-gradient(#f5a300, #e83e9b); }
+.mv-onde b:nth-child(4) { animation-delay: -.9s; } .mv-onde b:nth-child(5) { animation-delay: -1.2s; background: linear-gradient(#12b886, #2f7fd8); }
+@keyframes mv-onde { 0%, 100% { transform: scaleY(.45); } 50% { transform: scaleY(1.9); } }
+
+/* États : l'écoute pulse, la parole passe à l'or, la réflexion accélère */
+.jarvis-bouton.ecoute .mv-mic { color: #e5253a; animation: mv-pouls .9s ease-in-out infinite; }
+.jarvis-bouton.parle .mv-mic { color: #f5a300; }
+.jarvis-bouton.reflexion .mv-anneau, .jarvis-bouton.reflexion .mv-noeuds { animation-duration: 2.2s; }
+.jarvis-bouton.ecoute .mv-onde b, .jarvis-bouton.parle .mv-onde b { animation-duration: .6s; }
+@keyframes mv-pouls { 50% { transform: scale(1.18); } }
+@media (prefers-reduced-motion: reduce) { .mv-anneau, .mv-noeuds, .mv-onde b { animation: none; } }
+.jarvis-bouton.est-3d .mv-mic { display: block; }
+body:not([data-micro="actuel"]) .jarvis-bouton .halo, body:not([data-micro="actuel"]) .jarvis-bouton .anneau { display: none; }

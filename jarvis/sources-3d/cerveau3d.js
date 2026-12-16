@@ -66,6 +66,35 @@ function genererCerveau(n, rnd) {
   return { pos, reg, graine, taille, parRegion };
 }
 
+
+// Nuage de points en forme de micro (tête arrondie, étrier en U, tige, pied) : le mini-cerveau de la commande vocale
+function genererMicroForme(n, rnd) {
+  const pos = new Float32Array(n * 3), reg = new Float32Array(n), graine = new Float32Array(n), taille = new Float32Array(n);
+  const sph = () => { const c = rnd() * 2 - 1, s = Math.sqrt(1 - c * c), f = rnd() * Math.PI * 2; return [s * Math.cos(f), c, s * Math.sin(f)]; };
+  for (let i = 0; i < n; i++) {
+    const q = rnd(); let x, y, z, r;
+    if (q < 0.5) {                                   // tête : capsule, surtout en surface
+      const t = rnd() < 0.8 ? 1 : Math.cbrt(rnd()), R = 0.27 * t;
+      if (rnd() < 0.5) { const f = rnd() * Math.PI * 2; x = Math.cos(f) * R; z = Math.sin(f) * R; y = 0.25 + (rnd() - 0.5) * 0.34; }
+      else { const [a, b, c] = sph(); x = a * R; z = c * R; y = 0.25 + (b >= 0 ? 0.17 : -0.17) + b * R; }
+      r = Math.min(2, Math.floor(((Math.atan2(z, x) + Math.PI) / (Math.PI * 2)) * 3));
+    } else if (q < 0.72) {                           // étrier en U autour de la tête
+      const a = rnd() * Math.PI, R = 0.4 + (rnd() - 0.5) * 0.05;
+      x = Math.cos(a) * R; y = 0.25 - Math.sin(a) * R * 1.05; z = (rnd() - 0.5) * 0.07; r = 3;
+    } else if (q < 0.82) {                           // tige
+      const a = rnd() * Math.PI * 2, R = 0.045 * Math.sqrt(rnd() * 0.6 + 0.4);
+      x = Math.cos(a) * R; z = Math.sin(a) * R; y = -0.17 - rnd() * 0.33; r = 4;
+    } else {                                         // pied : disque
+      const a = rnd() * Math.PI * 2, R = 0.32 * Math.sqrt(rnd());
+      x = Math.cos(a) * R; z = Math.sin(a) * R; y = -0.55 + (R > 0.25 ? 0.015 : 0) + rnd() * 0.04; r = 5;
+    }
+    const k = 1.3;
+    pos.set([x * k, (y - 0.07) * k, z * k], i * 3);
+    reg[i] = r; graine[i] = rnd(); taille[i] = 0.75 + rnd() * 0.8;
+  }
+  return { pos, reg, graine, taille };
+}
+
 function genererSynapses(pos, reg, n, rnd, rayon = 0.2) {
   const cellule = rayon, grille = new Map();
   const cle = (x, y, z) => `${Math.floor(x / cellule)},${Math.floor(y / cellule)},${Math.floor(z / cellule)}`;
@@ -596,9 +625,9 @@ export function creerMini(conteneur) {
   camera.position.set(0, 0.12, 3.9);
   camera.lookAt(0, 0, 0);
   const rnd = mulberry32(20261216);
-  const N = 340;
-  const cer = genererCerveau(N, rnd);
-  const syn = genererSynapses(cer.pos, cer.reg, N, rnd, 0.36);
+  const N = 520;
+  const cer = genererMicroForme(N, rnd);
+  const syn = genererSynapses(cer.pos, cer.reg, N, rnd, 0.3);
   const unif = uniformesCommuns();
   unif.uForce.value = unif.uForce.value.map(() => 0.1);
   unif.uCam.value = 3.9;
@@ -665,7 +694,8 @@ export function creerMini(conteneur) {
     etat.mic = lerp(etat.mic, etat.mode === 'ecoute' ? 0.7 : 0, k);
     etat.mot = lerp(etat.mot, etat.mode === 'parle' ? 0.5 + 0.5 * Math.sin(temps * 9) : 0, k);
     unif.uTime.value = temps; unif.uActivite.value = etat.activite; unif.uMic.value = etat.mic; unif.uMot.value = etat.mot;
-    cerveauG.rotation.y = temps * 0.55; cerveauG.rotation.x = Math.sin(temps * 0.4) * 0.18;
+    cerveauG.rotation.y = Math.sin(temps * 0.7) * 0.9 + temps * 0.18; cerveauG.rotation.x = Math.sin(temps * 0.5) * 0.12; cerveauG.rotation.z = Math.sin(temps * 0.9) * 0.07;
+    const resp = 1 + 0.035 * Math.sin(temps * 2.2) + 0.08 * etat.mic * Math.sin(temps * 7) + 0.05 * etat.mot; cerveauG.scale.setScalar(resp);
     micro.rotation.y = -temps * 0.9; micro.rotation.z = Math.sin(temps * 0.7) * 0.08;
     micro.scale.setScalar(1.05 * (1 + 0.09 * etat.mic * (0.5 + 0.5 * Math.sin(temps * 6)) + 0.05 * etat.mot));
     renderer.render(scene, camera);

@@ -1008,3 +1008,7 @@ body[data-micro="hybride"] .mv-anneau { inset: 6px; border-radius: 50%; padding:
   background: conic-gradient(from 0deg, #7c5cf0, #2f7fd8, #12b886, #f5a300, #e83e9b, #7c5cf0);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: mv-tour 9s linear infinite; opacity: .85; }
 body[data-micro="hybride"] .mv-mic { width: 26px; height: 26px; color: #14233a; filter: drop-shadow(0 0 5px #fff) drop-shadow(0 0 9px rgba(255,255,255,.95)); }
+
+/* v6.31 : le mini-cerveau a lui-même la forme d un micro : plus de symbole micro devant, ni de barre de choix */
+.mv-mic { display: none !important; }
+.jarvis-bouton.ecoute .mv-anneau { animation-duration: 3s; }

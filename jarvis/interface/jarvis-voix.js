@@ -24,14 +24,6 @@
   orbe.className = 'jarvis-bouton';
   orbe.innerHTML = '<span class="halo"></span><span class="halo"></span><span class="anneau"></span><span class="coeur"><svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true"><defs><linearGradient id="mb-f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3edfb"/></linearGradient><linearGradient id="mb-s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cf0"/><stop offset="0.5" stop-color="#2f7fd8"/><stop offset="1" stop-color="#12b886"/></linearGradient><radialGradient id="mb-c"><stop offset="0" stop-color="#ffd25a" stop-opacity="0.95"/><stop offset="1" stop-color="#ffb21a" stop-opacity="0"/></radialGradient></defs><path d="M32 8c-10-2-20 4-20 15-6 4-5 14 1 17 0 10 12 16 19 14 7 2 19-4 19-14 6-3 7-13 1-17 0-11-10-17-20-15z" fill="url(#mb-f)" stroke="url(#mb-s)" stroke-width="2.2" stroke-linejoin="round"/><path d="M19 24c5-3 9 1 13-2M45 24c-5-3-9 1-13-2M17 38c5 2 9-1 15 2M47 38c-5 2-9-1-15 2" fill="none" stroke="url(#mb-s)" stroke-width="1.4" stroke-linecap="round" opacity="0.65"/><circle cx="19" cy="31" r="2" fill="#2f7fd8"/><circle cx="45" cy="31" r="2" fill="#12b886"/><circle cx="32" cy="15" r="2" fill="#7c5cf0"/><circle cx="32" cy="50" r="2" fill="#e83e9b"/><circle cx="24" cy="46" r="1.6" fill="#12a4d0"/><circle cx="32" cy="32" r="13" fill="url(#mb-c)"/><rect x="28.6" y="23.5" width="6.8" height="12" rx="3.4" fill="#0c1a2e"/><path d="M25.5 32a6.5 6.5 0 0 0 13 0M32 38.5V42M28.5 42h7" fill="none" stroke="#0c1a2e" stroke-width="1.8" stroke-linecap="round"/></svg></span>';
   orbe.querySelector('.coeur').insertAdjacentHTML('beforeend', '<span class="mv"><span class="mv-anneau"></span><span class="mv-noeuds"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="mv-onde"><b></b><b></b><b></b><b></b><b></b></span><svg class="mv-mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>');
-  // Choix temporaire du style du micro (à comparer, puis on garde un seul)
-  const choix = document.createElement('div');
-  choix.className = 'micro-choix';
-  choix.innerHTML = '<span>Style du micro</span>' + [['hybride','Cerveau verre'],['verre','Verre'],['actuel','Actuel 3D']].map(([k,n]) => '<button type="button" data-micro="'+k+'">'+n+'</button>').join('');
-  document.body.appendChild(choix);
-  const poserMicro = (k) => { document.body.dataset.micro = k; if (window.Cerveau3D && window.Cerveau3D.mini && window.Cerveau3D.mini.montrerMicro) window.Cerveau3D.mini.montrerMicro(k === 'actuel'); try { localStorage.setItem('jarvis-micro2', k); } catch (_) {} choix.querySelectorAll('button').forEach((b) => b.classList.toggle('actif', b.dataset.micro === k)); };
-  choix.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) poserMicro(b.dataset.micro); });
-  
   orbe.title = 'Parler à Jarvis (touche J)';
   orbe.setAttribute('aria-label', 'Parler à Jarvis');
   document.body.appendChild(orbe);
@@ -40,7 +32,7 @@
     const mini = window.Cerveau3D && window.Cerveau3D.creerMini && window.Cerveau3D.creerMini(orbe.querySelector('.coeur'));
     if (mini) { window.Cerveau3D.mini = mini; orbe.classList.add('est-3d'); }
   } catch (err) { console.warn('Mini-cerveau indisponible', err); }
-  { let microInit = 'hybride'; try { const m = localStorage.getItem('jarvis-micro2'); if (m) microInit = m; } catch (_) {} poserMicro(microInit); }
+  document.body.dataset.micro = 'hybride'; if (window.Cerveau3D && window.Cerveau3D.mini) window.Cerveau3D.mini.montrerMicro(false);
 
   const panneau = document.createElement('section');
   panneau.className = 'panneau-jarvis';

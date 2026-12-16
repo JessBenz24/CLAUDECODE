@@ -65,11 +65,11 @@ def rdv(titre="Dentiste"):
             "date_debut": "2027-01-20T09:30", "date_fin": "2027-01-20T10:00", "lieu": "Cabinet"}]}
 
 
-def test_rdv_doctolib_recu_en_double_n_est_ajoute_qu_une_fois(moteur, ia):
+def test_rdv_recu_en_double_n_est_ajoute_qu_une_fois(moteur, ia):
     ia.reponses["d1"] = rdv()
     ia.reponses["d2"] = rdv()
-    moteur._traiter(mail_graph("d1", "Doctolib", "no-reply@doctolib.fr", "Rendez-vous confirmé"), False)
-    moteur._traiter(mail_graph("d2", "Doctolib", "no-reply@doctolib.fr", "Rappel de rendez-vous"), False)
+    moteur._traiter(mail_graph("d1", "Cabinet", "cabinet@dentiste.fr", "Rendez-vous confirmé"), False)
+    moteur._traiter(mail_graph("d2", "Cabinet", "cabinet@dentiste.fr", "Rappel de rendez-vous"), False)
     assert len(moteur.outlook.appeles("ajouter_agenda")) == 1
     assert len(moteur.outlook.agenda) == 1
 

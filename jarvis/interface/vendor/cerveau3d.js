@@ -4269,11 +4269,11 @@ varying vec3 vCol; varying float vA;
 void main() {
   int r = int(aRegion + 0.5);
   vCol = teinte(couleurDe(r), (1.0 - uForce[r]) * 0.6 * sin(uTime * 0.11 + dot(position, vec3(1.7, 1.1, 1.3)) * 2.2));
-  vA = (0.22 + 0.55 * uForce[r] + 0.25 * uActivite * (0.5 + 0.5 * sin(uTime * 3.0 + float(r)))) * uVis[r];
+  vA = (0.62 + 0.38 * uForce[r] + 0.25 * uActivite * (0.5 + 0.5 * sin(uTime * 3.0 + float(r)))) * uVis[r];
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position + flux(position, uTime), 1.0);
 }`,Dh=`
 varying vec3 vCol; varying float vA; uniform float uExposition;
-void main() { gl_FragColor = vec4(pow(vCol, vec3(0.4545)), clamp(vA, 0.0, 0.9)); }`,Nh=`
+void main() { gl_FragColor = vec4(pow(vCol, vec3(0.4545)), clamp(vA, 0.0, 1.0)); }`,Nh=`
 attribute float aTaille; attribute vec3 aCouleur; attribute float aAlpha;
 uniform float uPx, uEchelle; varying vec3 vCol; varying float vA;
 void main() {
